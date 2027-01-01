@@ -3,6 +3,8 @@
 审计日期：2026-10-12（Asia/Shanghai）。这份记录对应
 `TrendRadarpoi-Phase1-6-修复计划.md`，不把离线测试写成真实租户、provider 或 VPS 验收。
 
+这是 schema v6 时的历史审计，原验证数字保持不变。现役 schema、部署与真实推送范围见[当前交接](handoff/current.md)，不要把本页的“当前”理解为后续发行版本。
+
 ## 状态矩阵
 
 | ID | 当前状态 | 已补齐/已验证 | 仍需真实验收 |

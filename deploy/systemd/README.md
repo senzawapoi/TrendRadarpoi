@@ -29,35 +29,46 @@ The Bot and Worker share the same explicit `INTELLIGENCE_DB_PATH`. All service
 units join `trendradar.slice`; review its initial resource limits against the
 target VPS before enabling them. Bot and Worker set `MemoryLow=200M` so reclaim
 under the slice's `MemoryHigh` takes collector page cache before swapping out the
-interactive roles; the contract test keeps at least 100 MiB unprotected. Bot owns the
+interactive roles; the contract test keeps at least 100 MiB unprotected. That is
+not a measured working-memory guarantee: the accepted 2026-11-10 workload still
+showed collector/first-send swap churn. Evaluate combined resident and swap use,
+CPU and major faults before changing the budget; see the
+[performance record](../../docs/cpu-performance-fix-20261110.md). Bot owns the
 WebSocket; Worker polls the durable EventLedger; Scheduler is a one-shot timer.
 `TRENDRADAR_LOCK_DIR` points at `/run/trendradar`, and
 `TRENDRADAR_CONTROL_DIR` points at `/var/lib/trendradar/control`; both must be
 created for the service user before start. `PrivateTmp` therefore does not hide
 the role locks or restore guard.
 
-Install the root-owned controlled deployment entry before using the GitHub
-workflow: copy `deploy/bin/trendradar-install-release` to
+Install the root-owned controlled deployment and recovery entries before using the
+GitHub workflow: copy `deploy/bin/trendradar-install-release` to
 `/usr/local/sbin/trendradar-install-release` with mode `0750`, and install the
 trusted `scripts/deploy/install_release.sh` at
-`/usr/local/libexec/trendradar/install_release.sh` with mode `0750`, plus
+`/usr/local/libexec/trendradar/install_release.sh` with mode `0750`,
+`scripts/deploy/recover_release.py` at
+`/usr/local/libexec/trendradar/recover_release.py` with mode `0750`, plus
 `scripts/deploy/load_environment.py` at
-`/usr/local/libexec/trendradar/load_environment.py` with mode `0644`. All three
-files must be root-owned. The loader reads trusted `/etc/trendradar/common.env`;
+`/usr/local/libexec/trendradar/load_environment.py` with mode `0644`. All reviewed
+host helpers must be root-owned. The loader reads trusted `/etc/trendradar/common.env`;
 caller exports cannot replace it. Keep interpreters outside the private
 `/tmp` and `/var/tmp` namespaces. The
 workflow uploads only the archive and manifest; it never uploads or executes a
 release-provided installer through `sudo`.
 
-## 本地候选的等待开关
+## Scoped collection timers and collector wait policy
 
-`deploy/config/collector.env.example` 中 `TRENDRADAR_COLLECTOR_WAIT_SECONDS=0` 保持关闭；
-有限范围为 0..1800，正值锁等待超时非零。默认 AI 遇忙退出 0 仍表示跳过。
-helper 不提供 FIFO、持久待办或吞吐保证，D5 BLOCKED 时不得激活生产等待。
-共享 512M/768M/50% CPU 与 `PrivateTmp` 保持原值；内存 `may_trial=false`。
-验证范围与未闭合门槛见[资源修复验证](../../docs/evidence/resource-remediation-20261111/verification.md)。
-
-## 分域采集范围与独立安全情报定时器
-
-- `trendradar-collect-main.service` 内置默认 `Environment=TRENDRADAR_MAIN_SCOPE=general`（可由 `collector.env` 覆盖），每小时仅抓取热榜与 RSS 并在同一轮内合流为单次 `general` Story 聚类。
-- 独立受管单元 `trendradar-collect-security.{service,timer}`（`01/4:45:00`）每 4 小时以 `--scope security` 运行慢速安全源，配合 `common.env` 中 `INTELLIGENCE_HEALTH_SECURITY_SOURCE_MAX_AGE_HOURS=8` 对齐源新鲜度门禁。
+- `trendradar-collect-main.service` (`*:30:00`) defaults to `Environment=TRENDRADAR_MAIN_SCOPE=general`
+  (also configurable in `collector.env`), running Hotboard and RSS ingestion with a single
+  combined `general` Story clustering pass.
+- `trendradar-collect-security.{service,timer}` (`OnCalendar=*-*-* 01/4:45:00`, `Persistent=false`)
+  runs `--scope security` every four hours as a managed unit in `install_release.sh` and
+  `recover_release.py`; pair it with `INTELLIGENCE_HEALTH_SECURITY_SOURCE_MAX_AGE_HOURS=8` in
+  `common.env` and include `trendradar-collect-security.timer` in `TRENDRADAR_RESTART_UNITS`.
+- `deploy/config/collector.env.example` keeps `TRENDRADAR_COLLECTOR_WAIT_SECONDS=0` (valid range
+  `0..1800`; positive lock-wait timeout exits non-zero, while `0` preserves busy skip). The helper
+  provides neither FIFO nor a durable pending queue; keep `0` in production while `D5` remains
+  `BLOCKED`.
+- Always check `systemctl show trendradar.slice -p DropInPaths,MemoryHigh,MemoryMax,CPUWeight` on a
+  live host: the tracked `trendradar.slice` template specifies `512M/768M/50%` (`may_trial=false`
+  offline), whereas the accepted VPS applies local `trendradar.slice.d/` overrides (`CPUWeight=20`
+  and `736M/896M`). See the [current handoff](../../docs/handoff/current.md).

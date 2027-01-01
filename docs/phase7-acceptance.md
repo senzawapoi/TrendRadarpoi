@@ -1,7 +1,7 @@
 # Phase 7 Acceptance Record
 
 Historical checkpoint through 2026-10-22. Later deployment and title-translation
-repair status are in the [current handoff](phase7-release-20261023/HANDOFF.md).
+repair status are in the [current handoff](handoff/current.md).
 The unfilled gates below preserve this earlier evidence boundary.
 
 This is an evidence form, not a claim that deployment has happened. Updated

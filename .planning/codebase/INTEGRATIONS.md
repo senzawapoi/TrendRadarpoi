@@ -20,11 +20,14 @@
     deterministic degradation and do not interrupt collection or storage.
 
 **Translation:**
-- `gemini-3.1-flash-lite` uses the shared key with an independent profile in
-  `trendradar/ai/translator.py`. Failure retains original text; anonymous fallbacks
-  and Gemma fallback are removed. MCP delegates to the same core service.
-- Inference defaults to 3.8 Flash, 3.5 Flash Lite, then 3.1 Flash Lite; translation
-  does not inherit that list. Canonical title resolution precedes Story publication.
+- Translation uses the shared key with a fixed two-model route (`gemini-3.1-flash-lite`
+  then one fallback attempt on `gemini-3.5-flash-lite`) in `trendradar/ai/translator.py`.
+  Failure retains original text; anonymous fallbacks and Gemma fallback are removed.
+  MCP delegates to the same core service.
+- Inference defaults to 3.8 Flash, 3.5 Flash Lite, then 3.1 Flash Lite (`GEMINI_MODELS`
+  overrides YAML, and role-scoped env files such as `worker.env` can override `common.env`
+  for Lark conversations); translation never inherits that list. Canonical title resolution
+  precedes Story publication.
 
 **Feishu application bot:**
 - Opt-in official `lark-oapi==1.7.3` WebSocket transport under `trendradar/integrations/feishu/`.
@@ -41,8 +44,8 @@
 - `output/intelligence.db` schema version 7 stores canonical items/observations/source runs,
   clusters/Stories/memberships, principal-scoped Assistant sessions/messages, and Feishu
   event/reply, daily-delivery and instant-delivery ledgers.
-- The three legacy stores remain authoritative for current reports, notifications, and MCP;
-  unified Story, Security, and Assistant views are additive.
+- The three legacy stores remain authoritative for compatibility reports and MCP;
+  Lark consumes unified Stories. Story, Security and Assistant retain unified evidence.
 
 **File Storage:**
 - Local filesystem holds SQLite, TXT snapshots, and generated HTML under ignored `output/`.
@@ -74,10 +77,10 @@
 ## CI/CD & Deployment
 
 **Hosting:**
-- VPS timers own scheduled crawler and AI Frontier jobs, with serial collection.
+- VPS timers own scheduled `general` (`*:30:00`), `ai_frontier` (`00/2:00:00`), and `security` (`01/4:45:00`) jobs, serialized by `collector.lock` (`TRENDRADAR_COLLECTOR_WAIT_SECONDS=0` in production).
 - Docker images provide crawler/supercronic and MCP server deployment options.
 - Local Assistant, opt-in Lark transport and ResearchGateway are implemented.
-  Recorded VPS deployment and remaining acceptance are in the [current handoff](../../docs/phase7-release-20261023/HANDOFF.md).
+  Recorded VPS deployment (`p7-20261126-6c84d83`) and remaining acceptance are in the [current handoff](../../docs/handoff/current.md).
 
 **CI Pipeline:**
 - `.github/workflows/crawler.yml` and `ai-frontier.yml` are manual diagnostics.
@@ -106,6 +109,10 @@
 - `INTELLIGENCE_RESEARCH_ENABLED=false` disables optional ResearchGateway routes;
   `INTELLIGENCE_RESEARCH_GITHUB_TOKEN` is their explicit isolated GitHub credential.
   See [research contracts](../../docs/research.md).
+- `TRENDRADAR_MAIN_SCOPE` (`all|general|hotboard|rss|security`), `TRENDRADAR_COLLECTOR_WAIT_SECONDS`
+  (`0..1800`, default `0`), and `INTELLIGENCE_HEALTH_SECURITY_SOURCE_MAX_AGE_HOURS` (`1..168`,
+  `8` in production `common.env`) govern scoped collector execution, lock waiting, and four-hour
+  security source readiness.
 
 **Secrets location:**
 - Use local `.env`, GitHub Secrets, or VPS secret injection; `.gitignore` excludes `.env*` and `output/`.

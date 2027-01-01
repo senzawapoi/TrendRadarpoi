@@ -1,4 +1,8 @@
-# Phase 7 Current Handoff
+# Phase 7 Historical Handoff — October 2026
+
+Historical record through 2026-10-30. Resume from the [current handoff](../handoff/current.md).
+Release IDs, PR states, maintenance status and authorizations below belong to their
+recorded sessions; do not execute their recovery sequence as a current instruction.
 
 Owner scope amendment (2026-10-29): temporarily suspend Reddit and X/Nitter; retain their definitions and history. Remove only their required-source entries in the external production configuration, keep all other readiness requirements, and reintroduce both sources only after access is verified. See [source suspension plan](../plans/2026-10-29-temporary-source-suspension.md). This decision permits controlled recovery; it does not establish recovery success.
 

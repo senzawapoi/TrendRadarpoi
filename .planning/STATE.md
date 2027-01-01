@@ -3,9 +3,9 @@ gsd_state_version: 1.0
 milestone: v5.0
 milestone_name: milestone
 status: in_progress
-stopped_at: source scope committed; current operational continuation and remaining gates recorded locally
-last_updated: "2026-10-29"
-last_activity: 2026-10-29 -- source suspension validation recorded; refresh live state from local continuation
+stopped_at: p7-20261126-6c84d83 active; 2027-01-01 worker.env Lark chat models updated to gemini-3.5-flash-lite,gemini-4-hydrogen,gemini-helium and verified live; 48h observer audit, quote/tool UAT and offsite recovery open
+last_updated: "2027-01-01"
+last_activity: 2027-01-01 -- Set /etc/trendradar/worker.env #1 Lark chat model to gemini-3.5-flash-lite (keeping gemini-4-hydrogen,gemini-helium fallbacks), verified live chat/tool roundtrip, and prepared docs PR to master
 progress:
   total_phases: 9
   completed_phases: 7
@@ -18,62 +18,89 @@ progress:
 
 ## Current Position
 
-Owner scope amendment (2026-10-29): temporarily suspend Reddit and X/Nitter; retain their definitions and history. Remove only their required-source entries in the external production configuration, keep all other readiness requirements, and reintroduce both sources only after access is verified. See [source suspension plan](../docs/plans/2026-10-29-temporary-source-suspension.md). This decision permits controlled recovery; it does not establish recovery success.
-
 Phase 7 / [07-06](phases/07-deployment/07-06-PLAN.md) remains in progress.
-The [current handoff](../docs/phase7-release-20261023/HANDOFF.md) owns release
-identity and deployment evidence; the [repository handoff](../docs/repository-handoff-20261023.md)
-owns worktree reconciliation, pending changes and the maintainer PR sequence.
-Roadmap completion counts are unchanged; one successful release and receipt do
-not close source stability, 48-hour operation or offsite recovery.
+The [current handoff](../docs/handoff/current.md) owns release identity,
+evidence boundaries and resume order. [WORKSPACE.md](../WORKSPACE.md) owns local
+worktree boundaries. Resource observations below are dated 2026-11-27T07:41Z and
+host model-routing / worker verification is dated 2027-01-01T07:07Z, not permanent
+health assertions.
 
-- Active recovery worktree: `C:/Users/DELL/Desktop/TrendRadarpoi-deploy-checkpoint-20261027`, branch `fix/phase7-source-scope-20261029`, based on PR 10 merge `31ce870`.
-- Application repair `a20f2d8` is committed and merged by PR 9 into the Phase 7 branch as `241cefb`; PR 7 remains open.
-- Application candidate: `p7-20261027-a20f2d8`. The initial deployment run `40493521142` validated the artifact and failed readiness; that failure remains historical evidence.
-- Read local `output/DEPLOY-CONTINUATION-20261028.md` and recheck live units before operating. Earlier maintenance/role-state snapshots are not current-state assertions. Preserve failed transaction archives and immutable-message evidence.
-- Owner authorization for commit/deployment and continuation remains active. Recovery tool code is published in PR 10. Permission fix `19f4f14` passed 1504 Linux checks / 6 skips and four CI jobs. Sequencing fix `5a46399` passed 160 focused checks, 1517 canonical tests / 6 skips, and four CI jobs. Operational continuation is recorded locally in `output/DEPLOY-CONTINUATION-20261028.md`; code checks do not establish live acceptance.
+- PR 24 merged to `master` as `6c84d839b8e43fe48d40b65c78a93716d39fb151` (`086bba7`).
+- `p7-20261126-6c84d83` deployed via run `45834340867` and finalized by controlled
+  forward recovery (`recover-p7-20261126-6c84d83-0b6e57e903e1`); Bot connected, Worker
+  running (`NRestarts=0`), strict readiness healthy (`exit=0`, `errors=[]`, `warnings=[]`),
+  all 6 managed timers active.
+- Prior `p7-20261110-a13c84e` recipient-confirmed push and 1148-batch parity remain in
+  [CPU report](../docs/cpu-performance-fix-20261110.md) and [cpu-deploy-20261110.json](../docs/handoff/cpu-deploy-20261110.json).
+- Independent [resource observer](../docs/monitoring.md) recorded 1,040 continuous 1-minute
+  samples (`0` gaps `>90s`) over the first 17.32 hours (`2026-11-26T14:22Z -> 2026-11-27T07:41Z`).
+- Host-local `worker.env` override (`2027-01-01T07:06:49Z`): `/etc/trendradar/worker.env`
+  sets `GEMINI_MODELS='gemini-3.5-flash-lite,gemini-4-hydrogen,gemini-helium'` exclusively
+  for `trendradar-worker.service` (`PID=63039`, `bot` `PID=886` untouched, `NRestarts=0`,
+  `--check` exit `0`, live default-client plain `2.21s` / tool-call `3.29s` / turn-2 `1.95s`
+  all passing on `gemini-3.5-flash-lite`), keeping `common.env`
+  (`gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.8-flash`) and hardcoded translation
+  (`gemini-3.1-flash-lite -> gemini-3.5-flash-lite`) untouched. Note `2027-01-01T06:34Z–07:07Z`
+  readiness returned `exit=2` solely from transient upstream `ai_frontier:arxiv` (HTTP 429)
+  and `ai_frontier:hackernews` (Algolia timeouts); Gemini 4 fallback `thinking_level`/`30s`
+  timeout notes live in [current handoff](../docs/handoff/current.md).
+- Repository baseline: `origin/master` carries `p7-20261126-6c84d83` application code
+  (`6c84d839b8e43fe48d40b65c78a93716d39fb151`) plus the `2027-01-01` documentation
+  reconciliation PR; WSL `/var/lib/trendradar-acq-reorg-20261126/source` and Windows
+  `C:/Users/DELL/Desktop/TrendRadarpoi-deploy-checkpoint-20261027` (preserving local
+  ignored `output/` evidence) align to `origin/master`.
+- Original `TrendRadarpoi-master` remains a dirty historical/UAT worktree. Do not
+  replace its source, move runtime DB/WAL/SHM or deploy from its old HEAD.
 
 ## Verification And Next Work
 
-Latest local PR 8 repair: **1464 passed / 6 skipped**, 2 existing dependency warnings,
-543.12 seconds in WSL Python 3.12.3. Focused AI/Lark/translation: **538 passed**.
-Changed-file Ruff and Git whitespace checks pass. The 299 source/config/dependency
-paths match the tested WSL tree after line-ending normalization. See the current
-repair record above; the following older results retain their historical scope.
+Acquisition reorganization (`6c84d83`): native Linux Python 3.12 full **1878 passed /
+6 skipped / 0 failed**, deployment suite **280 passed**, Python 3.10 compatibility focus
+**144 passed**, PhaseGate **51 passed**; PR 24 CI run `45828711451` passed all 4 jobs.
+Same-snapshot (`28,243` items) offline A/B replay cut `main` clustering candidates
+`49,272 -> 1,234` (`-97.50%`) and CPU `61.67s -> 1.34s` (`-97.83%`) with 100% 24h Story parity.
 
-The `/proc` process-helper race is fixed with eight regression cases. Final Windows:
-823 passed / 364 skipped. Final Linux Python 3.12: 1181 passed / 6 skipped, including
-real systemd cases. Separate empty-venv archive installation: 1 passed. Scoped Ruff
-and diff checks pass. The archive is explicitly dirty, not a release candidate.
-See [follow-up evidence](../docs/phase7-release-20261023/TRANSLATION-FOLLOWUP.md).
+Live 17.32h VPS measurements on `p7-20261126-6c84d83` (note host drop-ins `CPUWeight=20` and
+`60-memory-headroom.conf` `MemoryHigh=736M` / `MemoryMax=896M` vs repo template `512M/768M`):
+18/18 `collect-main` (`p50=166.46s` wall, `59.39s` CPU, `3,439–3,729` candidates, `15.20–21.52s`
+clustering CPU, peak `RssAnon=150.5 MiB`, `0` swap), 9/9 `collect-ai` (`p50=54.54s` wall, `10.29s`
+CPU, `0` lock skips), 5/5 `collect-security` (`p50=40.38s` wall), 29/29 instant batches sent on
+first attempt (`avg 18.85s`). Slice single-core CPU duty fell from `28.95%` to **`5.49%`** (`2.25%`
+collectors + `3.27%` background timers/idle `worker`), `PSI>=10%` from `24.57%` to **`0.10%`**,
+and `pgmajfault`/`pswpin` by **`99.9%`** (while `94.33%` of samples used `>512 MiB` via ~222 MiB
+SQLite file cache; `736M` alone on old `a13c84e` still saturated `735.9 MiB`).
 
-The PR 8 baseline WSL Python 3.12 full run passed 1212 tests, with 6 skips and 2 dependency
-warnings. Separate empty-venv archive installation passed after CRLF packaging
-repair; it remains a dirty archive, not a release candidate. PhaseGate self tests
-passed 51 cases. Historical counts above belong to
-the prior translation repair; use [current evidence](../docs/handoff-validation-20261024.json)
-for this handoff candidate. No new native Windows tests are required.
-
-1. Resume the exact active operation recorded in the local continuation receipt; do not launch another recovery from a historical command. Preserve original failures and never fake controller leases or remove a fence.
-2. Verify current source freshness, timer deadlines, role identity, strict readiness and immutable-message fingerprints. A healthy recovery receipt does not establish continuing health.
-3. Resume real quote/tool UAT, source-health/Podcast/Blog work and 48 healthy hours after service recovery. Long main-collector lock starvation and offsite recovery remain open.
+1. Audit full 48-hour continuous observer data from `/var/lib/trendradar-observer`
+   (only the first 17.32h through `2026-11-27T07:41Z` have been audited; post-`2026-11-28T14:22Z`
+   48h logs remain unverified), and decide on reconciling host-local overrides (`736M/896M`
+   slice drop-in vs `512M` template, and `worker.env` Lark fallback stability vs `30s` timeout /
+   `thinking_config`).
+2. Keep `TRENDRADAR_COLLECTOR_WAIT_SECONDS=0` (`D5` `BLOCKED`; `collector-pending-plan.md`
+   unimplemented); Worker `lark_oapi` decoupling, idle-poll interval relaxation, and host YAML
+   cleanup (`@DataDrivenNYC` 404 + `official_blog` 0-item `degraded` causing ordinary
+   `health.service` `exit=1`) remain optional unimplemented follow-ups.
+3. Complete exact-release quote/tool live UAT and remaining Phase 5 gates (retaining B6
+   accepted skip), plus offsite Restic backup/restore verification.
+4. Before production or release work, recheck live unit/timer/drop-in/env state and
+   branch from `origin/master` with explicit owner authorization for commits, merges, or deploys.
 
 ## Durable Decisions
 
-- Story remains the core deliverable; canonical identities and raw source evidence
-  survive localization. Pending title resolution must not enter Story generation.
-- Inference uses ordered Gemini failover; translation uses only
-  `gemini-3.1-flash-lite`, with original-text fallback.
-- Lark is the only notification transport; instant mode checks every 60 seconds
-  without increasing upstream collection frequency. Completed events stay suppressed.
-- Production uses Python 3.12, guarded systemd deployment and local hourly backups.
-  Preserve the 512M/768M/50% shared resource limits and accepted B6 skip.
-- Keep original workspace, UAT runtime/WAL/SHM, audit artifacts and isolated Linux
-  failure scenes. No automatic merge, ledger reset or maintenance bypass.
+- Keep canonical identities/raw evidence, translation-before-publication and stable
+  Story membership/ranking. Preserve frozen payloads, UUIDs and completed suppression.
+- Lark is the only sender; instant mode uses effective host timers. Template 60s
+  and the accepted host's 5min override are different facts; collection frequency stays fixed.
+- Production: Python 3.12, trusted fixed installer/common.env, service-UID SQLite
+  diagnostics, FULL, PrivateTmp, local hourly backups. Shared 512M/768M/50% remains
+  a reviewed budget, not proof of adequate working memory.
+- Reddit/X suspension retains definitions/history per the [scope decision](../docs/plans/2026-10-29-temporary-source-suspension.md).
+- Keep audit archives, failures, isolated Linux toolchains and Windows UAT evidence.
+  Do not commit, push, merge, deploy, reset ledgers or bypass protection without scope.
 
-## Historical Context
+## History
 
-Original requirements and architecture decisions remain in [PROJECT.md](PROJECT.md).
-The [previous state](history/STATE-before-cleanup-20261023.md) preserves accumulated
-historical checkpoints; its old deployment/model status is superseded here.
-Phase 5 results remain in its [live UAT record](phases/05-feishu-assistant/05-LIVE-UAT.md).
+[Previous state](history/STATE-before-cpu-tidy-20261110.md),
+[October release history](../docs/phase7-release-20261023/HANDOFF.md) and
+[original project brief](PROJECT.md) retain their date ranges. The ignored local
+`output/DEPLOY-CONTINUATION-20261028.md` is cumulative evidence, not an instruction
+to resume whichever historical operation appears first.

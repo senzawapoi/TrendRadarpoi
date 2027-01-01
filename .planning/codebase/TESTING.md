@@ -1,6 +1,6 @@
 # Testing Patterns
 
-**Analysis Date:** 2026-09-12 (execution guidance reconciled 2026-10-24)
+**Analysis Date:** 2026-09-12 (execution/status guidance reconciled 2026-11-10)
 
 ## Test Framework
 
@@ -26,11 +26,15 @@ python -m pytest tests/baseline -q
 python -m ruff check <changed-python-paths>
 ```
 
-The current handoff run passed 1212 tests with 6 skips under WSL Python 3.12;
-separate empty-venv archive installation passed after CRLF packaging repair.
-See the [validation record](../../docs/handoff-validation-20261024.json) for scope,
-source fingerprints and remaining gates. The old-tree tool/quote patch is
-[preserved separately](../../docs/handoff/deferred-lark-repair.md), not part of that run.
+The acquisition reorganization (`6c84d83`, PR 24) passed 1,878 native Linux tests
+with 6 skips and 0 failures under Python 3.12 (`280` deployment tests, `51` PhaseGate
+self-tests), plus 144 Python 3.10 compatibility tests guarding `sqlite_errorcode`
+absence (`UNKNOWN` fail-closed) and all 4 GitHub Phase 7 CI jobs (`45828711451`).
+Earlier CPU repair verification (`1573 passed / 6 skipped`, [CPU evidence](../../docs/cpu-performance-fix-20261110.md)),
+the [1212-test record](../../docs/handoff-validation-20261024.json), and
+[quote/tool provenance](../../docs/handoff/deferred-lark-repair.md) retain their dated
+scopes; documentation edits do not create a new tested code revision. See the
+[current handoff](../../docs/handoff/current.md).
 
 ## Test File Organization
 
@@ -218,12 +222,12 @@ def test_abstract_source_cannot_be_created():
   repair are tracked separately in the current handoff.
 - Retain the existing ResearchGateway allowlist/timeout tests and no-shell boundary.
 - Phase 7 CI defines pytest, scoped Ruff, dependency checks, artifact building
-  and a privileged Linux/systemd job. Follow the [current handoff](../../docs/phase7-release-20261023/HANDOFF.md)
-  for recorded deployment and repair validation. The `/proc` test-helper race is
+  and privileged Linux/systemd jobs. Follow the [current handoff](../../docs/handoff/current.md)
+  for recorded deployment and repair validation. Historical `/proc` test-helper race:
   fixed with eight regression cases. Final Windows: 823 passed/364 skipped; Linux
   Python 3.12: 1181 passed/6 skipped, including 13 real systemd quiesce/recovery
   and two backup-unit cases. Separate empty-venv archive installation: one pass.
-  This validates the uncommitted repair locally, not a released artifact or tenant.
+  Those historical counts validate that repair's local snapshot, not subsequent releases.
 - The guarded deployment-rollback API and historical 57-test Bash installer
   suite have passing evidence. The new rollback/readiness/quiesce/assertion
   modules are included in privileged CI; 18 local wiring tests pass, including
@@ -232,4 +236,4 @@ def test_abstract_source_cannot_be_created():
 
 ---
 
-*Testing analysis: 2026-09-12; expansion/status reconciled 2026-10-14.*
+*Testing patterns: 2026-09-12; execution/status pointers reconciled 2026-11-26.*

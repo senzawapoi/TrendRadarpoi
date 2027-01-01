@@ -18,7 +18,8 @@ The main crawler reads `config/config.yaml` by default and persists date-partiti
 `output/news/` and `output/rss/`. AI Frontier defaults to `output/ai_frontier.db`.
 
 Phase 1-5 extends the default-on unified path at `output/intelligence.db`. The legacy databases above
-remain authoritative for current reports, notifications, and MCP; see [intelligence.md](intelligence.md)
+remain authoritative for compatibility reports and MCP; Lark delivery consumes unified Stories.
+See [intelligence.md](intelligence.md)
 for canonical, Story, Security, Assistant, Feishu, rollback, and backfill contracts. The opt-in
 `python -m trendradar.integrations.feishu` runner is separate from the three legacy entry points.
 Its `--check` mode validates configuration without opening SQLite or connecting to providers.

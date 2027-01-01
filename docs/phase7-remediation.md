@@ -19,7 +19,8 @@ restore, Lark delivery, or 48-hour operation.
 | P7-R10 | Target environment acceptance | pending host, GitHub Environment and backup credentials |
 
 The table preserves the earlier offline checkpoint, not current release status.
-Resume from the [2026-10-23 handoff](phase7-release-20261023/HANDOFF.md).
+Resume from the [current handoff](handoff/current.md); the
+[October handoff](phase7-release-20261023/HANDOFF.md) is historical.
 The historical [actual-gap handoff](phase7-actual-gap-evidence/HANDOFF.md) covers
 trusted environment loading, role/source readiness, UID/mode
 preservation and transaction guards have new implementation and scoped tests.

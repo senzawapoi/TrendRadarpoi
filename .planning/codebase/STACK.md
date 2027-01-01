@@ -27,7 +27,7 @@
   install the application with `--no-build-isolation --no-deps` after both locks.
   The recorded deployed commit has empty Python 3.12 archive-install and CI evidence;
   the uncommitted title repair needs its own frozen verification. See the
-  [current handoff](../../docs/phase7-release-20261023/HANDOFF.md).
+  [current handoff](../../docs/handoff/current.md).
 
 ## Frameworks
 
@@ -85,12 +85,12 @@
 - Run from repository root because several modules resolve `config/` and `output/` with relative paths.
 
 **Production:**
-- VPS systemd timers own scheduled batch crawling; GitHub collection is manual diagnostics. Legacy Docker remains available.
+- VPS systemd timers own scheduled `general`, `ai_frontier`, and `security` batch crawling; GitHub collection is manual diagnostics. Legacy Docker remains available.
 - Security, local Assistant and ResearchGateway are implemented and offline-tested.
-  Windows and VPS have separate live evidence. Title-repair release validation,
-  Chinese-title receipt, source health and 48-hour observation remain open;
-  backups are local-only and offsite recovery is unaccepted.
+  Windows and VPS have separate live evidence (`p7-20261126-6c84d83` deployed 2026-11-26;
+  earlier Chinese-title receipt confirmed on `28e7283` and `a13c84e`). At least 48-hour
+  continuous observation, exact-release quote/tool UAT, and offsite backup recovery remain open.
 
 ---
 
-*Stack reconciled: 2026-10-23; live service state not rechecked.*
+*Stack reconciled: 2026-11-26; live service state not rechecked.*

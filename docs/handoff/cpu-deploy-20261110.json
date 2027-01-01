@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "scope": "Dated acceptance snapshot; refresh live state before operations",
+  "observed_at": "2026-11-10T22:49:51.245876+08:00",
+  "release_id": "p7-20261110-a13c84e",
+  "git_commit": "a13c84e7342c4953b4a65d997d1cd3bbf4a54174",
+  "workflow_url": "https://github.com/senzawapoi/TrendRadarpoi/actions/runs/42814120756",
+  "workflow_control_ref": "fix/phase7-lark-routing-20261023",
+  "artifact": {
+    "sha256": "71cc72ed9d6dd34615b22853bbea180caed9172d7a3204812f0c0885d7b22d89",
+    "bytes": 6177463,
+    "git_dirty": false,
+    "matches_manifest": true
+  },
+  "deployment": {
+    "result": "success",
+    "transaction_id": "p7-20261110-a13c84e-20261110T141155Z-47475",
+    "stage": "finalize",
+    "snapshot_id": "20261110T141340662491Z",
+    "pending_marker": false
+  },
+  "health": {
+    "status": "healthy",
+    "schema": 7,
+    "sqlite_synchronous": "FULL",
+    "bot": "connected",
+    "worker": "running",
+    "completed_batches": 1150,
+    "backlog": 0,
+    "failed_batches": 0,
+    "expired_leases": 0
+  },
+  "source_files": {
+    "trendradar.intelligence.clustering": {
+      "path": "/opt/trendradar/releases/p7-20261110-a13c84e/trendradar/intelligence/clustering.py",
+      "sha256": "95be7073bb1cb2337b3ae641504389e2517323ceba91bf0b3b7717ff9d3d5437"
+    },
+    "trendradar.integrations.feishu.client": {
+      "path": "/opt/trendradar/releases/p7-20261110-a13c84e/trendradar/integrations/feishu/client.py",
+      "sha256": "70c85ac38e4917b340a7cd19bc62b6ffdf1ccda6541936464bf4a57fd49a06fa"
+    },
+    "trendradar.integrations.feishu.__main__": {
+      "path": "/opt/trendradar/releases/p7-20261110-a13c84e/trendradar/integrations/feishu/__main__.py",
+      "sha256": "0647edb51120b5c6d64d4c0b9c3e9566ba3ffa011b8ba97ab7cc35c5c31bcaa7"
+    }
+  },
+  "batches": [
+    {
+      "token": "f3538add0397",
+      "status": "completed",
+      "created_at": "2026-11-10T14:48:52.173365+00:00",
+      "updated_at": "2026-11-10T14:49:32.352575+00:00",
+      "attempts": 1,
+      "confirmed_chunks": 1,
+      "total_chunks": 1,
+      "payload_digest": "adf77a80f9bbd7c5c6387ea235203e40762b4f863daa99192707201bcf554c18",
+      "error_code": ""
+    },
+    {
+      "token": "0b7c152fc52e",
+      "status": "completed",
+      "created_at": "2026-11-10T14:30:06.277807+00:00",
+      "updated_at": "2026-11-10T14:35:12.531836+00:00",
+      "attempts": 1,
+      "confirmed_chunks": 1,
+      "total_chunks": 1,
+      "payload_digest": "185a0e216e5b7345e101055d759dd0dde4f836c17045dd487e2874dbd07b8846",
+      "error_code": ""
+    }
+  ],
+  "first_batch_client_receipt": {
+    "token": "0b7c152fc52e",
+    "heading": "Story Intelligence | 11-10 22:30",
+    "story_count": 1,
+    "confirmed": true,
+    "confirmation": "已收到，标题和链接显示正常"
+  },
+  "historical_completed_rows": {
+    "checked": 1148,
+    "changed": 0,
+    "missing": 0
+  },
+  "first_main": {
+    "exit_status": 0,
+    "cpu_seconds": 608.850411,
+    "wall_seconds": 1908.951217,
+    "adjacent_old_cpu_seconds": 909.285597,
+    "adjacent_old_wall_seconds_approx": 2300,
+    "cpu_reduction_percent": 33.040794552473265,
+    "wall_reduction_percent_approx": 17.002121,
+    "same_input_ab": false
+  },
+  "limits": {
+    "cpu_max": "50000 100000",
+    "memory_high_bytes": 536870912,
+    "memory_max_bytes": 805306368
+  },
+  "remaining": {
+    "resource_problem_fully_resolved": false,
+    "observation_48h_complete": false,
+    "offsite_recovery_accepted": false,
+    "quote_tool_exact_release_live_uat_complete": false
+  },
+  "local_evidence": "output/cpu-fix-20261110/README.md"
+}

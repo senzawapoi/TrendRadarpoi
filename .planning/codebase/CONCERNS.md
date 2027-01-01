@@ -1,6 +1,6 @@
 # Codebase Concerns
 
-**Analysis Date:** 2026-10-23 (workspace reconciliation; no live recheck)
+**Analysis Date:** 2026-11-27 (reconciled with 17.32h `p7-20261126-6c84d83` / `6c84d83` live evidence; not a continuous live health check)
 
 ## Tech Debt
 
@@ -17,7 +17,7 @@
 - Fix approach: extract stable application/domain services around behavior, not mechanical file splitting.
 
 **Release metadata and installation evidence:**
-- Issue: `requirements.lock` and `build-requirements.lock` pin runtime/build tools. The uncommitted translation repair passed local full regression and a Python 3.12 empty-venv archive install; a new exact-commit release artifact and protected deployment are still required. The tested archive explicitly records a dirty source tree.
+- Issue: runtime/build locks pin dependencies. Clean artifact validation, privileged CI and protected deployment passed for `a13c84e`; a future revision still needs its own content/manifest/install binding. Historical dirty fixtures are not current release candidates.
 - Files: `requirements.txt`, `requirements.lock`, `build-requirements.lock`, `pyproject.toml`, `version`.
 - Impact: passing source tests or installing a development venv does not prove the published artifact works outside the checkout.
 - Fix approach: retain dependency parity tests, verify locked artifact installation and single-source version metadata in scoped future work.
@@ -25,7 +25,7 @@
 ## Known Bugs
 
 **Phase 7 acceptance remains incomplete:**
-- Evidence: [current handoff](../../docs/phase7-release-20261023/HANDOFF.md) separates the deployed release from the local title repair. Chinese-title Lark receipt, source-health issues, continuous observation and offsite recovery remain open. The historical repairs below keep their original evidence scope.
+- Evidence: [current handoff](../../docs/handoff/current.md) records `p7-20261126-6c84d83` (`6c84d83`), healthy strict readiness across 6 managed timers, and preserved `p7-20261110-a13c84e` recipient confirmation. Multi-round 48-hour observation, exact-release quote/tool UAT, and offsite recovery remain open. Historical repairs below keep their original evidence scope.
 - Files: `tests/deployment/test_systemd_contract_linux.py`, deployment installer, health and restore operations.
 - Resolved test-environment issue: the dedicated service interpreter now runs from `/var/lib`, retaining `PrivateTmp=yes`; both earlier `203/EXEC` backup cases pass.
 - Repaired failure: service UID65534 could not read the root-owned 0600 restore guard during RG-03 rollback confirmation. Service-identity restore/activation, lease renewal and strict-false confirmation pass final v6 regression, including all 11 real quiesce cases; original failure retained.
@@ -36,8 +36,8 @@
 
 **Translated-title publication:**
 - Observed defect: Chinese legacy HTML coexisted with English canonical/Story titles; the Scheduler froze the post before translation completed.
-- Local repair: persist canonical title resolution before publishing Stories and reuse it in reports; pending items cannot enter Story context.
-- Remaining risk: historical unregistered Stories outside the feed window are not automatically repaired. Do not rewrite saved payloads or resend delivered posts. Actual localized receipt remains open.
+- Deployed repair: persist canonical title resolution before publishing Stories and reuse it in reports; pending items cannot enter Story context.
+- Remaining risk: provider errors can intentionally retain original text. Historical unregistered Stories outside the feed window are not automatically repaired. Do not rewrite saved payloads or resend delivered posts; a successful receipt does not establish continuing language quality.
 
 **Static-analysis baseline fails:**
 - Symptoms: full-tree Ruff has legacy violations; scoped checks passed at Phase 5 closeout.
@@ -80,6 +80,11 @@
 
 ## Performance Bottlenecks
 
+**Shared-memory pressure, host drop-ins, and background CPU share:**
+- Evidence: on `p7-20261110-a13c84e`, `collect-main` expanded to ~800–1,040 MiB true anonymous footprint (`64,673` Story candidates), driving `24.57%` `PSI>=10%` under `512M` and still saturating `735.9 MiB` (`21.88%` `PSI>=10%`) during the 31-minute window after host drop-in `60-memory-headroom.conf` (`MemoryHigh=736M`, `MemoryMax=896M`) was applied on 2026-11-26T13:32Z.
+- Deployed repair (`p7-20261126-6c84d83` / `6c84d83`, verified over 17.32h / 1,040 samples through 2026-11-27T07:41Z): undated RSS `collected_at` TTL, O(1) `_refresh_settled_stories` (preserving `StoryService._context_items`), single-pass `general` Story finalization, `ai_frontier` `search_by_date` + `story_domain="ai"`, independent 4h `collect-security` timer, no-op `upsert_story_batch` write skipping, and Worker idle-poll precheck + `SQLITE_BUSY` backoff cut `collect-main` to `p50=166.46s` (`18/18` ok, peak `RssAnon=150.5 MiB`, `0` collector swap), `collect-ai` to `p50=54.54s` (`9/9` ok, `0` lock skips), slice CPU duty from `28.95%` to `5.49%`, `PSI>=10%` to `0.10%`, and `pgmajfault`/`pswpin` by `99.9%`.
+- Open: `94.33%` of samples used `>512 MiB` via ~222 MiB SQLite file cache under the host's `736M` drop-in (so the tracked `512M` template is not proven equivalent); background non-collector units (`scheduler` + `health` + idle `worker` + `backup` + `bot`) now consume `3.27%` single-core CPU (`59.5%` of slice CPU); Bot/Worker `lark-oapi==1.7.3` residency (`bot` cold swap `p50=50.44 MiB`), `TRENDRADAR_COLLECTOR_WAIT_SECONDS=0` (`D5` `BLOCKED`), ordinary `health.service` `exit=1` on non-expected `official_blog` / `@DataDrivenNYC`, and the remaining ~30.7h of the 48-hour window remain open. See [current handoff](../../docs/handoff/current.md).
+
 **Synchronous main pipeline:**
 - Problem: collection, translation, storage and rendering are sequential/blocking stages; first-pass translation now covers all fresh AI Story candidates, beyond the report cap.
 - Files: `trendradar/__main__.py`, `trendradar/crawler/fetcher.py`, `trendradar/ai_frontier/__main__.py`.
@@ -105,7 +110,7 @@
 - Files: `trendradar/intelligence/pipeline.py`, `trendradar/intelligence/translation.py`, `trendradar/integrations/feishu/instant.py`.
 - Why fragile: first-crawl detection, translated title write-back, grouping, and push suppression depend on stage ordering and persisted state.
 - Safe modification: capture current behavior with characterization tests before extracting pipeline stages.
-- Test coverage: pending publication, metadata rollback, ranking, report reuse and saved-retry invariants have focused coverage; live translated-title receipt remains open.
+- Test coverage: pending publication, metadata rollback, ranking, report reuse and saved-retry invariants have focused coverage; recorded title/link receipts do not close multi-round provider quality.
 
 **HTML and provider payload rendering:**
 - Files: `trendradar/report/html.py`, `trendradar/integrations/feishu/post.py`, `trendradar/integrations/feishu/instant.py`.
@@ -139,30 +144,30 @@
 ## Remaining Milestone Features
 
 **Feishu production acceptance:**
-- Problem: Windows and VPS have separate text/image/recovery/receipt evidence. Chinese-title delivery remains open and B6 retains its accepted skipped branch; do not turn these into a blanket pass.
+- Problem: Windows and VPS have separate text/image/recovery/receipt evidence. The 2026-11-10 first push has recipient confirmation; B6 retains its accepted skipped branch and other exact-release UAT remains separate. Do not turn these into a blanket pass.
 - Blocks: claiming full live or Linux production acceptance. Research is implemented offline and remains opt-in; its live providers require separate verification.
 
 **Research, deployment, and release gates:**
-- Problem: recorded deployment predates the locally validated translation repair. Its release and localized receipt, source health, 48-hour observation and offsite recovery remain open. Research providers remain independently opt-in.
+- Problem: the CPU release is deployed and its first real push accepted, but memory/source stability, 48-hour observation, quote/tool UAT and offsite recovery remain open. Research providers remain independently opt-in.
 - Blocks: full Phase 7 acceptance; follow the current 07-06 handoff.
 
 ## Test Coverage Gaps
 
 **Main crawler and storage:**
-- What's not tested: complete live hot/RSS orchestration, local/S3 parity, incremental report selection, and provider delivery.
+- Remaining scope: one complete production main and two sends are recorded; repeated live hot/RSS operation, S3 parity and broader provider failure scenarios still need separate evidence.
 - Risk: later consumer migration can silently change current reports and push behavior even when canonical tests pass.
 - Priority: high; extend characterization tests before replacing any legacy reader.
 
 **MCP and Lark delivery:**
-- What's not tested: tool contracts, HTTP transport security, provider payload limits, partial sends, and error redaction.
+- Remaining scope: offline tool/partial-send/redaction fixtures exist, but actual MCP HTTP exposure/security and tenant payload/failure behavior need separate acceptance.
 - Risk: regressions reach external clients/providers without CI detection.
 - Priority: high before wider MCP exposure or changes to Lark payload contracts; retain SDK fixtures and separate live acceptance.
 
 **CI quality gates:**
 - Remaining boundary: Phase 7 has recorded GitHub deployment evidence, but root/systemd fixtures still require privileged execution. A green unprivileged run does not cover them or establish comprehensive security scanning.
 - Risk: a green unprivileged run can omit required Linux/systemd acceptance.
-- Priority: add isolated execution of privileged cases and retain real CI evidence before release acceptance.
+- Priority: retain the successful privileged jobs bound to the exact release and rerun required selections for code changes; ordinary unprivileged checks do not replace them.
 
 ---
 
-*Concerns reconciled: 2026-10-23; recorded deployment is not a current live health check.*
+*Concerns reconciled: 2026-11-27; recorded deployment is not a current live health check.*

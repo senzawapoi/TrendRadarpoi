@@ -6,11 +6,11 @@
 
 ## Build, Test, and Development Commands
 
-Run commands from the repository root:
+Run commands from the repository root in Ubuntu WSL2 with an isolated Linux venv:
 
-```powershell
+```bash
 python -m pip install -r requirements.txt      # Install dependencies
-python -m trendradar                           # Run the main pipeline
+python -m trendradar                           # Run full pipeline (or --scope general|security|hotboard|rss)
 python -m trendradar.ai_frontier               # Run AI Frontier
 python -m mcp_server.server --transport stdio  # Start the MCP server
 python -m trendradar.integrations.lark --check  # Validate settings offline
@@ -33,6 +33,8 @@ Use pytest with `test_<module>.py` and `test_<behavior>()`. Mock HTTP, providers
 
 Use Conventional Commits: `feat:`, `fix:`, `refactor:`, `docs:`, `chore:`, optionally scoped, such as `feat(ai_frontier):`. Describe behavior, configuration/schema impact, migration/rollback, and verification in PRs. Link issues; add screenshots for rendered-output changes.
 
+Develop on a branch based on `master`, group commits by behavior and target PRs at `master`. The default integration branch is not permission to push directly. Recheck workflow-control branch policy separately from the immutable content SHA before an explicitly authorized deployment.
+
 ## Security & Configuration
 
 Never commit credentials, webhook URLs, `.env`, or databases. Gemini and Lark app credentials are environment-only. Use `LARK_*` for the international bot; legacy `FEISHU_*` aliases remain supported. `LARK_ENABLED` defaults false; authorize before parsing content or fetching media. `INTELLIGENCE_DB_PATH` defaults to `output/intelligence.db`; failures must not interrupt legacy outputs or refetch upstream. Test migrations on temporary databases.
@@ -41,14 +43,10 @@ Never commit credentials, webhook URLs, `.env`, or databases. Gemini and Lark ap
 
 Read `.planning/PROJECT.md`, relevant `.planning/codebase/` files, and `docs/intelligence.md` before architectural work. [Documentation navigation](docs/README.md) and `.planning/STATE.md` guide handoff. Preserve user changes; never commit or deploy without explicit instruction.
 
-For Phase 7, resume from the [current handoff](docs/phase7-release-20261023/HANDOFF.md), the [repository handoff](docs/repository-handoff-20261023.md), and [07-06 plan](.planning/phases/07-deployment/07-06-PLAN.md). Keep audit archives and the isolated Linux toolchain until verification closes. Use the fixed installer and trusted `common.env`; never remove pending transaction records to bypass maintenance. Preserve `PrivateTmp` and place service interpreters outside temporary directories.
+For Phase 7, read the [current handoff](docs/handoff/current.md), [worktree boundaries](WORKSPACE.md), and [07-06 plan](.planning/phases/07-deployment/07-06-PLAN.md). Dated handoffs preserve historical status and authorization, not current runtime assertions. Keep audit archives and the isolated Linux toolchain until verification closes. Use the fixed installer and trusted `common.env`; never remove pending transaction records to bypass maintenance. Preserve `PrivateTmp` and place service interpreters outside temporary directories.
 
-Resolve canonical titles before publishing Stories; pending translation must not enter clustering context. Preserve raw evidence and ranking inputs. Never rewrite saved delivery payloads or requeue delivered Stories to fix their language. Follow the [translation contract](docs/intelligence.md#title-translation-before-publication).
+Resolve canonical titles before publishing Stories; pending translation must not enter clustering context. Preserve raw evidence and ranking inputs. Never rewrite saved delivery payloads or requeue delivered Stories to fix their language. Do not truncate `StoryService._context_items`; O(1) settled-story refresh applies only to already-clustered non-`security` items older than `time_window_hours`, preserving cross-window CVE bridging. Follow the [intelligence contracts](docs/intelligence.md).
 
-During Windows UAT, follow [test/README.md](test/README.md). Preserve `test/runtime/`, including SQLite WAL/SHM, fixtures and logs. Verify `lark-live.json` against the live process; never start a second bot or reset the sandbox while testing. Local acceptance is not Linux VPS deployment. This release uses Python 3.12, instant Lark delivery and local backups only; offsite recovery and 48-hour observation remain separate gates.
+SQLite failure diagnostics (`sqlite_errors.py`) may record only native integer codes, fixed stage names, elapsed time, and `in_transaction`—never SQL, paths, exception text, identities, or message bodies; Python 3.10 lacks `sqlite_errorcode` and fails closed as `UNKNOWN`. Only standalone Worker idle polling (`polling.py`) retries confirmed `SQLITE_BUSY` with `in_transaction is False`; never retry `handler`, model, or send stages. `TRENDRADAR_COLLECTOR_WAIT_SECONDS` (`0..1800`, default `0`) is not a FIFO or durable queue (`D5` `BLOCKED`: keep `0` in production); `TRENDRADAR_MAIN_SCOPE` (`general` on `collect-main`) pairs with managed `trendradar-collect-security.{service,timer}` and `INTELLIGENCE_HEALTH_SECURITY_SOURCE_MAX_AGE_HOURS`.
 
-## 资源修复候选约束
-
-- SQLite 诊断只允许原生错误码、固定阶段、耗时及事务状态；不得记录 SQL、路径、异常正文或消息内容。仅独立 Worker 的已知 BUSY 且事务明确为 false 的轮询可有界重试；handler/model/send 与 UNKNOWN 不重试。
-- 采集等待 `TRENDRADAR_COLLECTOR_WAIT_SECONDS` 默认 0，有限范围 0..1800；正值超时非零。默认 AI 忙时退出 0 是跳过，不能视为完成；D5 未关闭，不得激活生产等待或声称持久待办已实现。
-- 本地候选证据见 [资源修复验证](docs/evidence/resource-remediation-20261111/verification.md)。保留角色、授权、租约、冻结消息、UUID、FULL、schema、PrivateTmp 与依赖；内存试调门槛仍未满足，不得借本地验证推定生产已部署。
+During Windows UAT, follow [test/README.md](test/README.md). Preserve `test/runtime/`, including SQLite WAL/SHM, fixtures and logs. Verify `lark-live.json` against the live process; never start a second bot or reset the sandbox while testing. Local acceptance is not Linux VPS deployment. Production uses Python 3.12, instant Lark delivery and local backups only; always inspect effective host `trendradar.slice.d/` drop-ins and role env files (such as `/etc/trendradar/worker.env` overriding `common.env`) separately from the tracked `512M/768M/50%` template, and keep offsite recovery and 48-hour observation as separate gates.

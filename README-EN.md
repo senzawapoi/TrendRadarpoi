@@ -2,7 +2,7 @@
 
 A personal intelligence assistant collecting news, RSS, AI and security sources. Content is deduplicated into Stories with retained evidence, searchable local history, HTML reports and Lark text/image conversations.
 
-[中文](README.md) | [Documentation](docs/README.md) | [Deployment](docs/deployment.md)
+[中文](README.md) | [Documentation](docs/README.md) | [Current handoff](docs/handoff/current.md) | [Worktrees](WORKSPACE.md) | [Deployment](docs/deployment.md)
 
 [Configuration and keyword rules](docs/configuration.md) | [MCP client setup](docs/mcp-setup.md) (bilingual guides)
 
@@ -12,7 +12,7 @@ Python 3.10+ is supported; production uses a separate Python 3.12 virtual enviro
 
 ```bash
 python -m pip install -r requirements.lock
-python -m trendradar
+python -m trendradar                           # Default all scopes (optional --scope general|security|hotboard|rss)
 python -m trendradar.ai_frontier
 python -m mcp_server.server --transport stdio
 python -m trendradar.integrations.lark --check
@@ -32,13 +32,13 @@ Main and AI Frontier collection resolve and persist canonical title translations
 
 Use the environment-only credentials and identity settings in [.env.example](.env.example). Lark is disabled by default. Authorized direct messages and group mentions support text and images; completed duplicate events do not receive another reply.
 
-Production uses `LARK_DELIVERY_MODE=instant`, with daily delivery disabled. The Scheduler checks every 60 seconds, queues newly persisted Stories and processes at most 20 per batch. Overflow stays queued. Saved payloads, leases and chunk checkpoints survive retries and restarts. Collection frequency is unchanged; collectors generate reports without sending notifications. Maintenance guards suspend delivery.
+Production uses `LARK_DELIVERY_MODE=instant`, with daily delivery disabled. The Scheduler template uses 60 seconds; the host accepted on 2026-11-10 has an existing five-minute drop-in. Check effective timers on each host. It queues newly persisted Stories and processes at most 20 per batch. Overflow stays queued. Saved payloads, leases and chunk checkpoints survive retries and restarts. Collection frequency is unchanged; collectors generate reports without sending notifications. Maintenance guards suspend delivery.
 
 Instant messages show the batch count and numbered, clickable headlines grouped by source. Each Story links to one original source; reports retain summaries, scores and full evidence. Long posts split between entries. Previously saved plain-text messages retain their original content on retry.
 
 ## Operations
 
-The systemd deployment retains a fixed trusted installer, transaction journals, `PrivateTmp` and `ProtectHome`. Initial shared limits are `MemoryHigh=512M`, `MemoryMax=768M`, `CPUQuota=50%`; collectors run serially.
+The systemd deployment retains a fixed trusted installer, transaction journals, `PrivateTmp` and `ProtectHome`. Initial shared limits are `MemoryHigh=512M`, `MemoryMax=768M`, `CPUQuota=50%`; `general` main collection, AI Frontier, and the four-hour `security` collector serialize through `collector.lock`.
 
 Hourly SQLite snapshots cover unified, AI Frontier and date-partitioned news/RSS stores. Managed retention preserves 24 hourly, 7 daily and 4 weekly snapshots. This deployment uses local backups only (`TRENDRADAR_OFFSITE_ENABLED=false`); offsite recovery remains unaccepted. GitHub collection workflows are manual diagnostics; VPS timers own production scheduling.
 
@@ -48,7 +48,9 @@ python -m ruff check <changed-python-paths>
 python -m trendradar.ops health --readiness --json
 ```
 
-Track implementation in [07-06-PLAN.md](.planning/phases/07-deployment/07-06-PLAN.md). GitHub run `39921046202` deployed `p7-20261023-28e7283`, with an owner-confirmed Chinese-title receipt. The later 10-23 19:41 Yahoo Finance/other English-title report remains undiagnosed. The handoff branch's source-health and deployment-guard changes passed full WSL regression; the owner approved split commits and a stacked PR, without deployment. Source stability, at least 48 healthy hours, and offsite backup/restore remain open gates. See the [Phase 7 handoff](docs/phase7-release-20261023/HANDOFF.md) and [repository handoff](docs/repository-handoff-20261023.md).
+On 2026-11-26, [deployment run 45834340867](https://github.com/senzawapoi/TrendRadarpoi/actions/runs/45834340867) and the controlled forward-recovery controller activated `p7-20261126-6c84d83` (`6c84d83`). Over the first 17.32 hours through 2026-11-27T07:41Z, all 18 `collect-main` (`general`) runs (`p50=166.46s`, `3,439–3,729` Story candidates), 9 `collect-ai` runs (`p50=54.54s`, zero lock skips), 5 `collect-security` runs (`p50=40.38s`), and 29 instant Lark batches completed without failure; slice single-core CPU duty dropped from 28.95% to 5.49%, `PSI>=10%` dropped to 0.10% under the host's `736M/896M` slice drop-in, strict readiness stayed `healthy`, and all six managed timers remained active. Earlier recipient-confirmed delivery evidence (`p7-20261110-a13c84e`) remains in the [2026-11-10 CPU record](docs/cpu-performance-fix-20261110.md).
+
+Phase 7 remains in progress. Auditing full 48-hour continuous observation logs (17.32h verified through 2026-11-27T07:41Z), reconciling host-local overrides (`736M/896M` drop-in vs `512M/768M` template, and the 2027-01-01 `worker.env` Lark chat model routing), exact-release quote/tool UAT, and offsite recovery remain separate gates (`TRENDRADAR_COLLECTOR_WAIT_SECONDS=0`). Resume from the [current handoff](docs/handoff/current.md); the [07-06 plan](.planning/phases/07-deployment/07-06-PLAN.md) and dated records retain their historical scope.
 
 ## Attribution
 

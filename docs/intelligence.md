@@ -35,6 +35,22 @@ or site fan-out.
 
 `AdapterRunner` isolates fetch and per-item normalization failures. Its passive health state is
 `unknown`, `healthy`, `degraded`, or `unhealthy`; `health_check()` never performs another request.
+For RSS feeds (`RSSAdapter`), `upstream_fetched_count` and `effective_max_age_days` distinguish
+a quiet valid feed (`upstream_fetched_count > 0` with zero fresh items inside `max_age_days`,
+recorded as `healthy`) from an empty upstream response (`upstream_fetched_count == 0`, recorded
+as `degraded`). Undated RSS items (`published_time=None`) expire from active Story eligibility and
+incremental RSS projections once `now - canonical.collected_at > timedelta(days=max_age_days)`
+(`_expire_undated_rss_results`), preventing evergreen/ad links without `<pubDate>` from
+re-triggering historical clustering indefinitely.
+
+In AI Frontier (`trendradar/ai_frontier/`), `HackerNewsSource` queries Algolia `search_by_date`
+with `points>{min_score},created_at_i>{cutoff}` (`lookback_hours` defaults to
+`max(freshness_hours, 48)`), `OfficialBlogSource` supports explicit `feed_url` and XML RSS/Atom
+auto-detection alongside HTML card parsing, and `YouTubePodcastSource` honors per-feed
+`enabled: false` isolation. `ai_frontier/fetcher.py` filters stale items by `freshness_hours`
+before persisting canonical records to `intelligence.db` and passes `story_domain="ai"` to
+`persist_adapter_results_best_effort` so shared cross-site URLs cannot pull `general` items into
+AI Story clustering.
 
 ### Title Translation Before Publication
 
@@ -97,6 +113,30 @@ Importance is an explainable 0-100 score composed from source diversity, source 
 observation activity, recency, and configured user interests. The ordering tie-breaker is score
 descending, event time descending, then Story ID ascending.
 
+### Clustering Performance Contract
+
+`StoryService._context_items` uses the input batch's earliest and latest event
+times, expanded by the configured clustering window. Repeated old feed items can
+therefore load weeks of context; a 24-hour pairwise rule does not mean only the
+last 24 hours are loaded. Do not truncate that context as a performance shortcut.
+
+Clustering streams one candidate list at a time from domain/title/token postings,
+expires ordinary window postings and retains global CVE postings. Candidate and
+union order, entity conflicts, CVE bridge rules, memberships and stable Story IDs
+remain unchanged. Dense input can still require quadratic comparisons; the index
+does not materialize a whole candidate graph. At 1,000+ items, metadata-only logs
+include input/comparison counts, largest candidate list and process CPU seconds.
+
+Without truncating `StoryService._context_items`, `pipeline.py` separates active clustering
+triggers from settled-story activity updates: canonical items outside `story_domain` (when set)
+are skipped, and non-`security` items already recorded in `story_members` (`has_story_membership`)
+whose `event_time` precedes `reference_time - timedelta(hours=time_window_hours)` route to O(1)
+`_refresh_settled_stories` (updating `last_activity_at` and Importance without re-entering
+`StoryService.process`), while `security` items retain full cross-window CVE bridging. In
+`trendradar/__main__.py`, Hotboard and RSS ingestion run with `process_stories=False` and merge
+into one `general` Story clustering and report pass via `finalize_stories_best_effort`. See the
+[current handoff](handoff/current.md) and [2026-11-10 replay record](cpu-performance-fix-20261110.md).
+
 ## Security Intelligence
 
 Security collection reuses the canonical storage and Story pipeline; it does not create another
@@ -121,7 +161,15 @@ the score reasons, action fields, every persisted source observation, and source
 
 Freshness is passive: it reads `source_runs` and never performs another request. Every configured
 enabled source appears, even when absent from the current fetch result. A source is stale when it
-has no successful/degraded run or its latest such run is older than `stale_after_hours`.
+has no successful/degraded run or its latest such run is older than `stale_after_hours` in the
+security report; operational readiness (`trendradar.ops health --readiness`) additionally supports
+`INTELLIGENCE_HEALTH_SECURITY_SOURCE_MAX_AGE_HOURS` (`1..168`, defaulting to
+`INTELLIGENCE_HEALTH_SOURCE_MAX_AGE_HOURS`) so four-hour `security:*` timers do not conflict with
+hourly `general` / two-hour `ai_frontier` freshness bounds.
+
+During Story persistence (`PRAGMA synchronous=FULL`), `IntelligenceStorage.upsert_story_batch`
+compares existing `clusters`, `stories`, and `story_members` rows and skips no-op `UPDATE`
+statements when cluster signatures, Story fields/scores, and member sets are unchanged.
 
 ## Deduplication And Storage
 
@@ -384,11 +432,35 @@ most three processing or delivery attempts bound recovery.
 Reconnect defaults are five consecutive failures then a 300-second cooldown;
 only a connection stable for 60 seconds resets the failure streak.
 
+### Standalone Worker SQLite Polling And Diagnostics
+
+`worker.pending_events` and `worker.handler` record monotonic elapsed time (with a 5-second slow-op
+threshold); failures log only `error_type`, `sqlite_code`, `sqlite_primary`, `transaction_open`,
+and the fixed stage (`trendradar/core/sqlite_errors.py`), never SQL text, database paths, raw
+exception strings, identities, or message bodies. Python 3.10 lacks native `sqlite_errorcode` on
+`sqlite3.Error` and therefore reports `UNKNOWN` (failing closed without parsing exception text).
+
+`EventLedger.pending_events` runs a read-only due-candidate precheck inside `self.lock` when
+`connection.in_transaction` is false, avoiding unnecessary `BEGIN IMMEDIATE` write locks on idle
+polls; when candidates exist (or a caller transaction is already open), the full transactional
+re-read, lease fencing, cleanup, and saved-reply rules apply unchanged. Only standalone Worker
+idle polling (`trendradar/integrations/feishu/polling.py::poll_pending`) retries confirmed native
+`SQLITE_BUSY` with `in_transaction is False` (at most 4 calls with `1s/2s/4s` waits inside a 30s
+cooperative window while keeping SQLite's 5s `busy_timeout`, then entering a 30s `busy` cooldown
+rechecking stop/maintenance before each step). `SQLITE_LOCKED`, `UNKNOWN`, open transactions, and
+`handler`/model/send stages are never retried by this wrapper.
+
 Enable `LARK_DELIVERY_ENABLED=true` and set `LARK_DELIVERY_TARGET` to a chat ID
 for Story delivery. Production selects `LARK_DELIVERY_MODE=instant`: the Scheduler
 registers new Stories by target and Story ID, with at most 20 per batch and durable
 saved payloads/checkpoints. Translation happens before publication, not while sending.
 Do not run another daily sender against the same production target.
+
+The separate `scheduler-once` role defers SDK initialization until an actual send.
+An empty queue checks package presence without importing `lark_oapi`; Bot and
+Worker keep their existing clients. First-send SDK cost still exists. Failed
+initialization uses the same frozen-batch retry path and stable message UUID,
+without regenerating the payload or adding a second sender.
 
 For optional daily mode, `LARK_DELIVERY_TIME` / `LARK_DELIVERY_END` override
 `lark.delivery.time/end` (with legacy `feishu` aliases); defaults cover 00:00-23:59.
@@ -424,28 +496,3 @@ database. Missing databases are ignored; corrupt legacy databases are logged and
 runtime data before any future schema migration. When Story intelligence is enabled, backfill also
 derives Stories from each chronological canonical batch without fetching upstream data; reruns add
 no duplicate Story or membership rows.
-
-## 本地候选：SQLite 轮询与诊断契约
-
-独立 Worker 的 `worker.pending_events` 与 `worker.handler` 分别记录耗时；失败仅记录
-`error_type`、`sqlite_code`、`sqlite_primary`、`transaction_open` 和固定阶段，慢操作阈值为 5 秒。
-日志不得包含异常正文、SQL、数据库路径、消息正文或身份。Python 3.10 缺少原生错误码时为
-`UNKNOWN`，按失败关闭，不根据异常文本推断 BUSY；历史 Worker 退出的具体原因仍未知。
-
-`pending_events` 先在进程锁内只读预查到期候选。没有候选且连接不在事务中才直接返回；
-已有事务必须保留原有事务所有权和失败行为。有候选时进入原事务重新读取，保留租约、终态清理、
-已保存回复和最多三次处理/投递尝试规则；预查本身不认领工作。
-
-仅独立 Worker 的轮询可重试：原生 SQLite 主码为 `SQLITE_BUSY` 且连接的
-`in_transaction is False`，最多调用 4 次，间隔 1/2/4 秒；耗尽进入 30 秒冷却。
-30 秒预算是在调用之间检查的协作预算，并非 SQL 的硬截止时间；保留 5 秒 SQLite busy timeout，
-剩余不足 5 秒不启动下一次调用。每次调用和等待之前检查停止/维护状态。
-`SQLITE_LOCKED`、未知错误码、事务状态未知或为真，以及 handler/model/send 均不在重试边界内。
-
-本地验证与生产门槛见[资源修复验证](evidence/resource-remediation-20261111/verification.md)。
-
-## 数据采集增量沉淀与单轮合流契约
-
-- `StoryService._context_items` 保持传入批次事件时间窗不截断；已入 `story_members` 且早于 `time_window_hours` 的非 `security` 旧规范条目通过轻量刷新更新 `last_activity_at` 与 Importance，不重复触发全历史窗口聚类。
-- 无 `published_time` 的 RSS 条目按首次入库时间（`canonical.collected_at`）执行 `max_age_days` 淘汰；上游解析非空但窗口内无新文章的 RSS 源记为 `healthy`。
-- 主采集热榜与 RSS 通过 `finalize_stories_best_effort` 合流为单次 `general` 聚类与单次 Story 报告生成；`ai_frontier` 使用 Algolia `search_by_date` 窗口检索、落库前新鲜度过滤并固定 `story_domain="ai"`。

@@ -18,32 +18,44 @@
 | Contribute code or use an agent | [Repository guidelines](../AGENTS.md) and [Chinese agent guide](../CLAUDE.md) |
 | Configure the seven AI source types | [AI Frontier guide](../trendradar/ai_frontier/README.md) |
 | Deploy on Linux VPS and restore safely | [Deployment runbook](deployment.md) and [Phase 7 acceptance](phase7-acceptance.md) |
-| Resume Phase 7 deployment and translation repair | [Current handoff](phase7-release-20261023/HANDOFF.md) and [07-06 plan](../.planning/phases/07-deployment/07-06-PLAN.md) |
-| Reconcile worktrees and prepare a maintainer PR | [Repository handoff](repository-handoff-20261023.md) |
+| Resume Phase 7 operations and remaining acceptance | [Current handoff](handoff/current.md) and [07-06 plan](../.planning/phases/07-deployment/07-06-PLAN.md) |
+| Inspect CPU fixes, controlled deployment and real push acceptance | [Performance and acceptance](cpu-performance-fix-20261110.md), [evidence summary](handoff/cpu-deploy-20261110.json) |
+| Read continuous resource samples and assess memory without changing other apps | [Low-budget monitoring](monitoring.md) |
+| Choose the correct worktree and preserve local evidence | [Workspace boundaries](../WORKSPACE.md); [historical reconciliation](repository-handoff-20261023.md) |
 | Inspect earlier Phase 7 repairs and tests | [Historical handoff](phase7-actual-gap-evidence/HANDOFF.md) and [07-05 plan](../.planning/phases/07-deployment/07-05-PLAN.md) |
 
 ## Delivery Status
 
-Phase 0-6 implementation is offline-verified. GitHub run `39921046202` deployed
-`p7-20261023-28e7283`; its validated-artifact and deploy jobs succeeded, and the
-owner confirmed Chinese Story titles and links arrived in Lark. Translation uses
-Gemini 3.1 Flash Lite; Lark is the only notification transport. This does not
-close source stability, 48-hour operation, or offsite recovery. See the
-[current handoff](phase7-release-20261023/HANDOFF.md),
-[follow-up evidence](phase7-release-20261023/TRANSLATION-FOLLOWUP.md) and
-[repository reconciliation](repository-handoff-20261023.md) for scope and resume order.
+As of the 2026-11-27T07:41Z production verification snapshot (17.32 hours into
+`p7-20261126-6c84d83`, commit `6c84d839b8e43fe48d40b65c78a93716d39fb151` from
+[PR 24](https://github.com/senzawapoi/TrendRadarpoi/pull/24), deployed via
+[run 45834340867](https://github.com/senzawapoi/TrendRadarpoi/actions/runs/45834340867)
+and finalized by controlled forward recovery), all 18 hourly `general` runs
+(`p50=166.46s`, `3,439–3,729` Story candidates), 9 `ai_frontier` runs (`p50=54.54s`,
+zero lock skips), 5 `security` runs (`p50=40.38s`), and 29 instant Lark batches
+completed without failure; slice single-core CPU duty dropped from 28.95% to 5.49%
+and `PSI>=10%` to 0.10% (under host `trendradar.slice.d/` `736M/896M` drop-in), with
+strict readiness `healthy` (`exit=0`) and all six managed timers active. Earlier
+recipient-confirmed push evidence (`p7-20261110-a13c84e`) remains in the
+[2026-11-10 CPU report](cpu-performance-fix-20261110.md). See the
+[current handoff](handoff/current.md) for active scope, host drop-in boundaries, and
+local worktree base rules.
 
-Source-health issues, Podcast/Blog recovery and 48-hour observation remain open.
-The later 10-23 19:41 Yahoo Finance/English-title report is still undiagnosed;
-the earlier translated receipt does not close it. The old-tree
-[Lark quote/tool patch](handoff/deferred-lark-repair.md) is preserved for port review,
-not active implementation.
-This release uses local backups only; offsite recovery is not accepted. Preserve
-the Phase 5 B6 accepted skip. Windows UAT and VPS observations have separate evidence;
-neither substitutes for a new release's checks. Lark and external research remain
-opt-in, and `--check` validates configuration without proving tenant permissions.
-The [v6 report](phase7-actual-gap-evidence/verification-20261022.md) and
-[pre-release record](phase7-release-20261023/README.md) are historical checkpoints.
+Phase 7 remains open: auditing full 48-hour continuous observation data (only the
+first 17.32 hours through 2026-11-27T07:41Z have been audited), reconciling host-local
+overrides (`736M/896M` slice drop-in vs tracked `512M/768M` template, and the
+2027-01-01 `worker.env` Lark chat model routing), exact-release quote/tool live UAT,
+and offsite backup/restore verification are separate gates (`TRENDRADAR_COLLECTOR_WAIT_SECONDS`
+stays `0`, and optional Worker `lark_oapi` / idle-poll optimizations remain
+unimplemented). The quote/tool code was ported; its
+[reference patch](handoff/deferred-lark-repair.md) is provenance, not a pending
+wholesale transplant. Lark is the only notification transport; research stays opt-in.
+Retain the Phase 5 B6 accepted skip.
+
+Windows UAT, local Linux regression and VPS acceptance have different evidence.
+`--check` validates configuration only. The [October release history](phase7-release-20261023/HANDOFF.md),
+[v6 report](phase7-actual-gap-evidence/verification-20261022.md) and
+[pre-release record](phase7-release-20261023/README.md) retain their dated scope.
 
 The four root `TrendRadarpoi_*` requirement documents preserve the original brief. Use the GSD
 state and phase verification files above for implementation progress and unresolved work.
