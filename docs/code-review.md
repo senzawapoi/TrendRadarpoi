@@ -125,8 +125,8 @@ are migrated and characterized.
 7. **Phase 6 (complete offline):** Agent-Reach is exposed only through the named,
    validated [ResearchGateway](research.md); general shell access remains prohibited.
 8. **Phase 7 (in progress):** services, health, backup, recovery and CI release tooling
-   exist; the [current handoff](phase7-release-20261023/HANDOFF.md) distinguishes
-   recorded deployment from local translation repair and remaining acceptance.
+   exist; the [current handoff](handoff/current.md) distinguishes
+   recorded deployment, CPU/resource observations and remaining acceptance.
 9. **Phase 8:** close unit, integration, compatibility, security, and release-verification gaps.
 
 Do not introduce PostgreSQL, a vector database, Kubernetes, microservices, or a complex queue in

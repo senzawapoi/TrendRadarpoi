@@ -1,7 +1,7 @@
-<!-- refreshed: 2026-09-12 -->
+<!-- refreshed: 2026-11-26 -->
 # Architecture
 
-**Analysis Date:** 2026-10-23 (runtime-boundary reconciliation)
+**Analysis Date:** 2026-11-26 (source contracts reconciled with `6c84d83` / `p7-20261126-6c84d83`; refresh live state before operations)
 
 ## System Overview
 
@@ -78,18 +78,29 @@ Optional daily mode -> ranked Stories -> digest -> separate delivery ledger
 
 ### Main Crawl Path
 
-1. `load_config()` builds normalized configuration and `AppContext` (`trendradar/__main__.py`).
-2. Per-platform/per-feed adapters reuse `DataFetcher` and `RSSFetcher`, then normalize to `ContentItem`.
+1. `load_config()` builds normalized configuration and `AppContext` (`trendradar/__main__.py`), selecting `--scope {all,general,hotboard,rss,security}` (or `TRENDRADAR_MAIN_SCOPE`; production `collect-main` runs `general` while `collect-security` runs `security` every four hours).
+2. Per-platform/per-feed adapters reuse `DataFetcher` and `RSSFetcher`, then normalize to `ContentItem`. Undated RSS items (`published_time=None`) expire past `canonical.collected_at + max_age_days`, and quiet valid RSS feeds (`upstream_fetched_count > 0`) report `healthy`.
 3. Deduplication writes canonical items plus observations to `intelligence.db` and projects the raw records back to legacy groupings.
-4. Canonical titles resolve before Story publication; pending items cannot enter clustering context. Results persist atomically in canonical/observation metadata and propagate to legacy output.
+4. Canonical titles resolve before Story publication; pending items cannot enter clustering context. Hotboard and RSS defer Story derivation (`process_stories=False`) and merge into a single `general` pass via `finalize_stories_best_effort`.
 5. `StorageManager` persists legacy history and existing analyzers/renderers produce reports. The independent Lark Scheduler registers new Stories and freezes payloads for delivery.
 
 ### AI Frontier Path
 
-1. `build_sources()` still constructs seven enabled `AISource` implementations.
+1. `build_sources()` constructs the configured enabled subset of seven `AISource` types (`HackerNewsSource` uses Algolia `search_by_date` with `created_at_i` bounds; `OfficialBlogSource` supports `feed_url`/XML auto-detection; `YouTubePodcastSource` supports per-feed `enabled: false`).
 2. With intelligence enabled, one wrapper adapter runs per enabled top-level source; existing classes retain internal fan-out.
-3. Fresh canonical output is deduplicated and written best effort; all fresh Story candidates resolve titles before publication, including candidates outside the HTML cap.
+3. Items are filtered by `freshness_hours` before `intelligence.db` persistence and processed with `story_domain="ai"`; all fresh Story candidates resolve titles before publication, including candidates outside the HTML cap.
 4. Projected `AIItem` records reuse translations for compatible storage, score filtering and HTML; the collector never sends. Failed translations retain originals without a second report-time call.
+
+### Story Processing
+
+Story context follows the input event-time range expanded by the clustering window,
+not a fixed recent-data cap (`StoryService._context_items` is never truncated).
+Already-clustered non-`security` canonical items older than `time_window_hours`
+route to O(1) `_refresh_settled_stories` (`last_activity_at` and Importance refresh)
+while `security` retains cross-window CVE bridging; `upsert_story_batch` skips
+unchanged `clusters`/`stories`/`story_members` writes. Candidate generation streams
+one indexed list per item while preserving relationship and union semantics; dense
+comparisons can remain quadratic. See the [performance contract](../../docs/intelligence.md#clustering-performance-contract).
 
 ### MCP Request Path
 
@@ -111,7 +122,9 @@ Optional daily mode -> ranked Stories -> digest -> separate delivery ledger
 1. The official SDK callback validates the envelope, configured identities and chat/mention scope
    before parsing content.
 2. Authorized prepared messages are persisted before entering a bounded worker queue;
-   startup recovery and ongoing polling recover eligible durable work. The worker rechecks authorization.
+   startup recovery and ongoing polling recover eligible durable work (`EventLedger.pending_events`
+   uses a read-only idle precheck, and standalone Worker `poll_pending` bounds native `SQLITE_BUSY`
+   retries when `in_transaction` is false). The worker rechecks authorization.
 3. The event ledger claims `event_id`; completed duplicates are suppressed without another Lark
    send or Assistant turn, while failed delivery retries a saved reply. Media downloads are
    bounded and image bytes stay in memory.
@@ -128,7 +141,12 @@ and do not enter the ingestion database. Production operations separate Bot,
 Worker and one-shot Scheduler roles. A fixed root-owned installer loads trusted
 configuration; durable deployment/restore transactions gate acceptance of work.
 See [deployment contracts](../../docs/deployment.md) and
-[current acceptance gaps](../../docs/phase7-release-20261023/HANDOFF.md).
+[current acceptance gaps](../../docs/handoff/current.md).
+
+Only `scheduler-once` uses the deferred SDK client; it imports the SDK on a real
+send while Bot/Worker construction stays unchanged. Frozen batches, UUIDs and
+chunk checkpoints still own retry behavior. Lazy import removes idle cost, not
+the SDK working memory needed during sending.
 
 **State Management:**
 - SQLite files are the persistent state; date folders partition core news/RSS data while AI Frontier uses one database.

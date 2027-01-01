@@ -6,13 +6,13 @@
 
 | 源 | 说明 | API |
 |---|---|---|
-| 📄 **ArXiv** | cs.AI / cs.LG / cs.CL 最新论文 | ArXiv Atom（免 Key）|
+| 📄 **ArXiv** | cs.AI / cs.LG / cs.CL 论文 | ArXiv Atom（免 Key）|
 | 🔥 **Reddit** | r/MachineLearning / r/LocalLLaMA / r/singularity / r/OpenAI | Reddit .json（免 Key）|
-| 🗞️ **HackerNews** | AI/LLM/GPT/Claude/Gemini 高分帖子 | HN Algolia Search |
+| 🗞️ **HackerNews** | AI/LLM/GPT/Claude/Gemini 高分新帖 | HN Algolia `search_by_date`（`points` + `created_at_i` 窗口过滤）|
 | ⭐ **GitHub Trending** | 每日趋势（Python + AI 关键词筛选 All 榜）| HTML 解析 |
 | 🐦 **X / Twitter** | OpenAI / Anthropic / Karpathy / Sama + follow-builders AI builders | Nitter RSS 镜像 |
-| 🎙️ **AI Podcasts** | Latent Space / Training Data / No Priors 等播客 | YouTube RSS |
-| 📝 **Official Blogs** | Anthropic Engineering / Claude Blog | HTML 列表解析 |
+| 🎙️ **AI Podcasts** | Latent Space / Training Data / No Priors 等播客（支持单频道 `enabled: false` 隔离） | YouTube RSS |
+| 📝 **Official Blogs** | Anthropic Engineering / Claude Blog 等官方站点 | `feed_url` / XML RSS·Atom 自动识别 + HTML 列表解析 |
 
 ## 快速开始
 
@@ -32,7 +32,7 @@ python -m trendradar.ai_frontier
 执行后将会：
 1. 并发抓取 7 类源的最新内容
 2. 过滤新鲜度并按统一规则去重；兼容输出保留 `(source, url)` 去重
-3. 最佳努力写入统一 `output/intelligence.db`，解析所有新鲜候选标题的翻译结果后生成 Story；pending 条目暂不发布
+3. 先按 `freshness_hours` 过滤陈旧条目，再最佳努力写入统一 `output/intelligence.db`，并以固定 `story_domain="ai"` 解析所有新鲜候选标题译文后生成 Story（避免跨站共享 URL 触发 `general` 域聚类）；pending 条目暂不发布
 4. 继续写入兼容权威 `output/ai_frontier.db`，按分数阈值及报告数量限制筛选，复用已有译文
 5. 保存 HTML 报告到 `output/ai_frontier/YYYY-MM-DD/HH-MM.html`
 6. 新增 Story 等待独立 Lark Scheduler 投递；采集器不直接发送

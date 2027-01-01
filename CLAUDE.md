@@ -26,9 +26,9 @@ TrendRadarpoi 是兼容优先的个人情报项目，提供主抓取、AI Fronti
 日常自动化测试使用 WSL/Linux；installer/systemd 测试在原生 Linux 文件系统执行。
 生产采用 Python 3.12，CI 保留 3.10 兼容检查。旧 Windows UAT 证据保留，不新增原生 Windows 验收要求。
 
-```powershell
+```bash
 python -m pip install -r requirements.txt
-python -m trendradar
+python -m trendradar                           # 默认全范围（可选 --scope general|security|hotboard|rss）
 python -m trendradar.ai_frontier
 python -m mcp_server.server --transport stdio
 python -m trendradar.integrations.lark --check
@@ -38,7 +38,7 @@ python -m ruff check <changed-python-paths>
 
 历史数据只通过显式命令回填：
 
-```powershell
+```bash
 python -m trendradar.intelligence.backfill --from 2026-08-01 --to 2026-08-31 --dry-run
 ```
 
@@ -65,28 +65,24 @@ python -m trendradar.intelligence.backfill --from 2026-08-01 --to 2026-08-31 --d
 7. 飞书和 MCP 只能向内调用核心服务；身份授权必须先于内容解析、媒体下载和 Assistant。保留有界队列、重连冷却；已送达的重复 `event_id` 不再发送，失败投递只重试已保存回复，不声称外部投递严格 exactly-once。
 8. Windows UAT 与 Linux VPS 部署分开；真实测试期间保留 `test/runtime/` 的库、WAL/SHM、图片与日志。核实实例描述文件与进程，不启动第二个 bot，不执行 `-Reset`。
 9. Phase 7 安装只走固定受控入口与可信 `common.env`；不删事务记录绕过维护保护。保留 `PrivateTmp`，服务解释器不得放在 `/tmp` 或 `/var/tmp`；未完成复现时保留旧审计包和隔离 Linux 工具链。
-10. 标题翻译必须先于 Story 发布，pending 条目不得进入聚类上下文；保留原始证据与排序输入。不得为修正语言改写已保存的投递内容或重新发送已登记 Story。
+10. 标题翻译必须先于 Story 发布，pending 条目不得进入聚类上下文；保留原始证据与排序输入。不得为修正语言改写已保存的投递内容或重新发送已登记 Story。禁止截断 `StoryService._context_items`；仅已入 `story_members` 且超出 `time_window_hours` 的非 `security` 旧规范条目走轻量活跃度刷新，保留跨窗口 CVE 桥接。
+11. SQLite 故障诊断（`sqlite_errors.py`）只允许记录原生整型错误码、固定阶段、耗时与 `in_transaction`，严禁输出 SQL、路径、异常正文、身份或消息内容（Python 3.10 无 `sqlite_errorcode` 按 `UNKNOWN` 失败关闭）。仅独立 Worker 空轮询（`polling.py`）在确认原生 `SQLITE_BUSY` 且无打开事务时有界退避，`handler`/模型/发送严禁套用。
+12. `TRENDRADAR_COLLECTOR_WAIT_SECONDS`（`0..1800`，默认 `0`）不提供 FIFO 或持久队列，`D5` 未闭合前生产保持 `0`；生产 `collect-main` 使用 `TRENDRADAR_MAIN_SCOPE=general`，与受管单元 `trendradar-collect-security.{service,timer}` 及 `INTELLIGENCE_HEALTH_SECURITY_SOURCE_MAX_AGE_HOURS` 配套运行。
 
-## 当前部署约定
+## 部署与协作约定
 
-- 执行 [07-06 计划](.planning/phases/07-deployment/07-06-PLAN.md)，新 PR 不自动合并。
-- Gemini 共用一个环境密钥，默认按 3.8 Flash、3.5 Flash Lite、3.1 Flash Lite 顺序切换；翻译独立使用 Gemini 3.1 Flash Lite，失败保留原文，不回退 Gemma。
-- 正式配置使用 Lark 即时模式，Scheduler 每 60 秒检查；不增加上游采集频率。
+- 基于 `master` 建分支、按行为分组 Conventional Commits、PR 指向 `master`；不直接推送集成分支，不自动提交、合并或部署。
+- Gemini 共用一个环境密钥；翻译独立使用 `gemini-3.1-flash-lite` → `gemini-3.5-flash-lite`，均失败保留原文，不回退 Gemma。Lark 对话可通过 `/etc/trendradar/worker.env` 独立覆盖 `common.env` 的 `GEMINI_MODELS`，现场须分开核对实际生效值（见[当前交接](docs/handoff/current.md)）。
+- 使用 Lark 即时模式；模板 Scheduler 周期与主机 drop-in 分开核对，不增加上游采集频率。
 - 即时推送采用来源分组、编号及可点击标题的紧凑富文本；消息分片整体保存，旧版文本快照仍按原内容重试。
-- VPS 使用 Python 3.12 独立虚拟环境，共享资源上限 512M/768M/50% CPU。
-- 本轮只做每小时本机备份，保留 24 小时、7 日、4 周；异地备份与 48 小时连续观察分别验收。
+- VPS 使用 Python 3.12 独立虚拟环境；仓库基础模板为 512M/768M/50% CPU，现场须单独核对 `/etc/systemd/system/trendradar.slice.d/` 实际生效 drop-in（如 `736M/896M` 与 `CPUWeight=20`），不得混同模板默认值与宿主实配。
+- 本机备份保留 24 小时、7 日、4 周；异地备份与 48 小时连续观察分别验收。资源限制是受审预算，不是稳定性已验证的结论。
 
 ## 深入文档
 
 - [文档导航](docs/README.md)：运行契约、Lark 配置、数据库表与验收证据。
 - [本地测试沙箱](test/README.md)：入口、诊断、单实例核对及清理规则。
-- [Phase 7 当前交接](docs/phase7-release-20261023/HANDOFF.md)：区分最新已部署版本、待验证的交接分支改动、历史翻译验收与接续顺序。
-- [仓库交接](docs/repository-handoff-20261023.md)：记录双工作区核对、保留/迁移/排除清单、待提交改动和 PR 前门槛。
-- [待移植 Lark 补丁](docs/handoff/deferred-lark-repair.md)：保留旧树的工具错误修复与引用上下文源码；未移植、未部署，不能按已交付能力使用。
+- [当前交接](docs/handoff/current.md)：生产版本、验收边界与下一步；[工作区边界](WORKSPACE.md)区分发布树和原始 dirty 树。
+- [历史仓库交接](docs/repository-handoff-20261023.md)：双工作区核对、保留/迁移/排除清单。
+- [Lark 补丁来源](docs/handoff/deferred-lark-repair.md)：保留参考补丁及移植验证，真实 UAT 以当前交接为准。
 - [.planning/STATE.md](.planning/STATE.md)：当前进度与待办；原始需求和 `conductor/` 历史快照不代表已交付状态。
-
-## 资源修复候选约束
-
-- SQLite 诊断只允许原生错误码、固定阶段、耗时及事务状态；不得记录 SQL、路径、异常正文或消息内容。仅独立 Worker 的已知 BUSY 且事务明确为 false 的轮询可有界重试；handler/model/send 与 UNKNOWN 不重试。
-- 采集等待 `TRENDRADAR_COLLECTOR_WAIT_SECONDS` 默认 0，有限范围 0..1800；正值超时非零。默认 AI 忙时退出 0 是跳过，不能视为完成；D5 未关闭，不得激活生产等待或声称持久待办已实现。
-- 本地候选证据见 [资源修复验证](docs/evidence/resource-remediation-20261111/verification.md)。保留角色、授权、租约、冻结消息、UUID、FULL、schema、PrivateTmp 与依赖；内存试调门槛仍未满足，不得借本地验证推定生产已部署。

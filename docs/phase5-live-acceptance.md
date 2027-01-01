@@ -1,6 +1,6 @@
 # Phase 5 真实验收与调试流程
 
-范围：Windows Phase 5 验收流程，现场记录截至 2026-10-11；以下用例不作为当前 VPS 状态。后续部署、翻译修复和剩余验收见[当前交接](phase7-release-20261023/HANDOFF.md)。示例按当前 schema 与模型选择规则校准，历史现场数据不改写。
+范围：Windows Phase 5 验收流程，现场记录截至 2026-10-11；以下用例不作为当前 VPS 状态。后续部署、翻译修复和剩余验收见[当前交接](handoff/current.md)。示例按当前 schema 与模型选择规则校准，历史现场数据不改写。
 后续持久化恢复修复见 [Phase 1-6 修复审计](phase1-6-fix-audit.md)；文档整理不补造现场证据。
 实际结果以 [05-LIVE-UAT.md](../.planning/phases/05-feishu-assistant/05-LIVE-UAT.md) 为准；本文是操作手册，不是全部用例已通过的证明。
 

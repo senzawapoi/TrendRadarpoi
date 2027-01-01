@@ -1,6 +1,6 @@
 # CPU 性能修复：2026-11-10
 
-本地实现基于发布工作树 `TrendRadarpoi-deploy-checkpoint-20261027`，提交前测试基线为 `abf4598`；其修改前 Python 源码已在前次只读核查中与生产 `p7-20261031-f212c4c` 对齐。提交分支基于远端 `master` 的 `f212c4c`，两者源码树相同，测试源文件哈希绑定继续有效。本次通过独立分支、分组 Conventional Commits 与指向 `master` 的 PR 交付；部署需另行授权。验证阶段没有修改线上服务、数据库、timer 或资源限制。
+本地实现基于发布工作树 `TrendRadarpoi-deploy-checkpoint-20261027`，提交前测试基线为 `abf4598`；其修改前 Python 源码已与生产 `p7-20261031-f212c4c` 对齐。提交分支基于 `master` 的 `f212c4c`，两者源码树相同。通过分支、分组 Conventional Commits 与 PR 23 交付，合并为 `a13c84e`；随后按用户单独授权完成受控部署及真实推送。以下分别记录本地同备份回放与生产验收，不混用两类性能数字。
 
 ## 实现
 
@@ -49,7 +49,47 @@ Scheduler 使用合成凭据、本地空数据库、完整 `scheduler-once` 入�
 
 其余失败中，10 项共用重启测试 helper，只统计 `from_credentials` 的旧四次调用。现更新为精确断言三次立即构造与一次 Scheduler 延迟构造；保护态测试也同时拦截两种入口，未放松维护门禁或业务入口断言。另一个 health-unit 测试在首轮隔离源码目录尚为 0700 时无法由服务 UID 访问，后续将本次隔离目录设为 0755；基线相同测试通过，没有修改 health unit 或服务用户权限。以上修正后的完整重跑已通过。
 
-本地证据保存在 `output/cpu-fix-20261110/`；生产备份保留在原核查目录。真实租户投递、VPS 多轮 CPU/内存、配额下运行耗时和积压情况，需在单独授权部署后验收。
+本地证据索引为 `output/cpu-fix-20261110/README.md`；闭合备份保留在原始工作树 `output/cpu-verification-20261110/`。以下补充已授权执行的生产验收，多轮与 48 小时观察仍未关闭。
+
+## 生产部署与真实推送
+
+验收时间：2026-11-10，Asia/Shanghai；最后健康快照为 22:49。完整内容提交为 `a13c84e7342c4953b4a65d997d1cd3bbf4a54174`，release 为 `p7-20261110-a13c84e`。后续接手须重新检查现场，不能将此快照当成持续健康证明。
+
+- [PR 23](https://github.com/senzawapoi/TrendRadarpoi/pull/23)、[PR CI](https://github.com/senzawapoi/TrendRadarpoi/actions/runs/42806726040)和[合并 CI](https://github.com/senzawapoi/TrendRadarpoi/actions/runs/42809744863)通过。CI 与前述本地回归是独立证据，不将测试数量相加。
+- [受控部署 run 42814120756](https://github.com/senzawapoi/TrendRadarpoi/actions/runs/42814120756)的 validated-artifact 和 deploy 均成功。先前 run `42813321348` 从 `master` 触发，被 production 分支保护在 SSH 前拒绝；保留失败记录，未修改保护规则。正式流程使用既有允许的控制分支，内容输入仍绑定完整提交 SHA。
+- 实际归档为 6,177,463 bytes，SHA256 `71cc72ed9d6dd34615b22853bbea180caed9172d7a3204812f0c0885d7b22d89`，与 manifest 一致，`git_dirty=false`。三个生产修改文件的哈希与测试版本一致。
+- 固定入口使用可信 `common.env`。部署快照为 `20261110T141340662491Z`，事务 `p7-20261110-a13c84e-20261110T141155Z-47475` 于 22:15:52 完成 finalize。未完成部署标记按安装器正常流程移除；历史事务及快照保留。
+- Bot/Worker 各一个实例，新版心跳为 connected/running，FULL、PrivateTmp 均保留；最终 readiness healthy。统一库 schema 7、AI 库 schema 1；本次代码没有新增迁移。
+
+通过现有 systemd 主采集服务处理自然新增内容，没有构造测试 Story、重排历史消息或启动第二个 Bot。
+
+| 批次脱敏标识 | 创建 / 完成（北京时间） | 尝试 / 分片确认 | 收件范围 |
+| --- | --- | --- | --- |
+| `0b7c152fc52e` | 22:30:06 / 22:35:12 | 1 / 1 of 1 | 用户确认收到，标题和链接正常 |
+| `f3538add0397` | 22:48:52 / 22:49:32 | 1 / 1 of 1 | 服务端成功，未另行要求用户核对第二批 |
+
+首批标题为 `Story Intelligence | 11-10 22:30`、“本次新增：1 条”，载荷 SHA256 `185a0e216e5b7345e101055d759dd0dde4f836c17045dd487e2874dbd07b8846`。第二批载荷 SHA256 为 `adf77a80f9bbd7c5c6387ea235203e40762b4f863daa99192707201bcf554c18`。API 成功、持久化分片确认和首批客户端收件已关联。
+
+与部署前一致性快照逐行比对：1,148 个 completed 批次全部相同，无缺失或改写。最终 completed 总数 1,150，积压、失败批次及过期租约均为 0。机器可读摘要见 [cpu-deploy-20261110.json](handoff/cpu-deploy-20261110.json)。
+
+## 整轮生产观察与剩余瓶颈
+
+新版首轮主采集于 22:16:52 启动、22:48:41 正常退出，`Result=success`、`ExecMainStatus=0`。单调时钟测得整轮 1,908.951217s。以下相邻轮次输入不同，仅为生产观察，不能替代前述同一份备份的 A/B 回放。
+
+| 指标 | 相邻旧版一轮（21:30 至 22:08） | 新版首轮 | 变化 |
+| --- | --- | --- | --- |
+| CPU 用时 | 909.285597s | 608.850411s | 减少 33.04% |
+| 整轮耗时 | 约 2,300s（38分20秒） | 1,908.951217s（31分49秒） | 减少约 17.00% |
+
+新版两次主聚类分别处理 18,280 / 25,176 条上下文，关系比较 2,562,782 / 3,280,847 次，单条最大候选均为 739，比较段 process CPU 为 151.468 / 230.575s。这确认流式索引在真实流水线中生效；process CPU 含内核工作，不等于纯算法 CPU 或整轮耗时。
+
+CPU 50%、共享 MemoryHigh 512 MiB / MemoryMax 768 MiB 与 timer 配置未扩大。模板调度为 60s，验收主机沿用既有 5min drop-in。资源问题仍未完全解决：
+
+- Bot/Worker 各 MemoryLow 200 MiB，现场 resident 合计约 386 MiB。22:39 主采集 resident 约 44 MiB、swap 约 362 MiB，主机 MemAvailable 约 813 MiB。
+- 首批发送期间，Scheduler 用户态/内核态 CPU 为 14.17/41.67s，major faults 443,437；main 同时出现 1,049,017 次 major faults。首批耗时约 306s，主采集退出后的第二批约 40s。结合内存压力数据，换页与资源争用是后续重点；不同批次的耗时对比不单独证明唯一根因。
+- main 的 systemd 峰值为 resident 123.0 MiB、swap 367.4 MiB。两种峰值不能相加视为同时总量，且不包含 Bot/Worker。没有 OOM 或 memory.max 事件，MemoryHigh 触发计数仍增长。
+
+部署与首批真实推送验收通过，置信度高；单轮生产改善的可重复性为中。下一步评估内存保护与 SDK 常驻成本、长采集锁饥饿、多轮来源新鲜度及 48 小时连续健康。异地恢复与 quote/tool 真实 UAT 仍分别开放，不因本次消息成功而关闭。
 
 ## 回滚
 

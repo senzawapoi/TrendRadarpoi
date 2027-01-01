@@ -1,8 +1,12 @@
-# TrendRadarpoi Repository Handoff
+# TrendRadarpoi Historical Repository Handoff
+
+This is the 2026-10-23 to 2026-10-29 reconciliation record. For current release,
+remaining work and worktree boundaries, use the [current handoff](handoff/current.md)
+and [WORKSPACE.md](../WORKSPACE.md). The old branch/PR and runtime facts below are historical.
 
 Owner scope amendment (2026-10-29): temporarily suspend Reddit and X/Nitter; retain their definitions and history. Remove only their required-source entries in the external production configuration, keep all other readiness requirements, and reintroduce both sources only after access is verified. See [source suspension plan](plans/2026-10-29-temporary-source-suspension.md). This decision permits controlled recovery; it does not establish recovery success.
 
-Updated: 2026-10-29. Start here when ChatGPT Work or Codex resumes this repository.
+Updated: 2026-10-29. Retained as reconciliation provenance.
 This document complements the [Phase 7 handoff](phase7-release-20261023/HANDOFF.md).
 
 ## Current Git State

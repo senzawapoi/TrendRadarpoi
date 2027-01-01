@@ -1,8 +1,9 @@
 # Deferred Lark Reply and Tool Repair
 
-Status: **ported and repaired locally after the owner's PR 8 repair instruction;
-not committed or deployed**. Updated 2026-10-24. See the
-[current repair record](PR8-REPAIR-20261024.md) for target-tree validation and remaining gates.
+Status: **historical patch provenance**. The repair was ported, committed as
+`a20f2d8` and included in subsequent release ancestry; it is not a pending wholesale
+transplant. See the [repair record](PR8-REPAIR-20261024.md) for target-tree validation
+and the [current handoff](current.md) for deployed identity and remaining live UAT.
 The earlier preservation-only decision is historical. The retained
 [deferred-lark-repair.patch](deferred-lark-repair.patch) remains unchanged as provenance.
 

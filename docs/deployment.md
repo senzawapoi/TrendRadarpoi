@@ -10,10 +10,12 @@ It supersedes the older model, notification, resource and offsite requirements.
 Use Python 3.12 on the VPS. This release uses instant Lark delivery and local
 backups only; offsite recovery and 48-hour observation remain separate open gates.
 
-The [2026-10-23 handoff](phase7-release-20261023/HANDOFF.md) records the historical
-deployment `p7-20261023-28e7283` and distinguishes it from the owner-approved,
-undeployed handoff commits/stacked PR. The [actual-gap handoff](phase7-actual-gap-evidence/HANDOFF.md)
-preserves earlier installer/restore evidence; its pre-deployment status is historical.
+The [current handoff](handoff/current.md) records the active `p7-20261126-6c84d83`
+(`6c84d83`) deployment, live collector timings and open acceptance boundaries. The
+[2026-11-10 CPU report](cpu-performance-fix-20261110.md) preserves the prior
+`p7-20261110-a13c84e` controlled deployment and recipient confirmation.
+The [actual-gap handoff](phase7-actual-gap-evidence/HANDOFF.md) preserves earlier
+installer/restore evidence; its pre-deployment status is historical.
 
 ## Layout and secrets
 
@@ -82,10 +84,19 @@ saved replies after failures. Scheduler runs one `DeliveryScheduler.tick()` and
 exits. The no-role command remains combined mode for local compatibility.
 
 Set `LARK_DELIVERY_MODE=instant` with the authorized target. The scheduler timer
-checks every 60 seconds without changing collector frequency. At most 20 new
+template checks every 60 seconds without changing collector frequency. The host
+accepted on 2026-11-10 uses an existing five-minute drop-in for scheduler and
+health timers. Inspect `systemctl list-timers --all 'trendradar-*'` and effective
+drop-ins rather than assuming the template interval. At most 20 new
 Stories are registered per batch; overflow remains eligible for subsequent ticks.
 Delivery uses persisted payloads and chunk checkpoints. Do not run daily delivery
-as a second sender. Configure the ordered `GEMINI_MODELS` list from `.env.example`;
+as a second sender. Configure the ordered `GEMINI_MODELS` list in `common.env` for
+shared inference (collectors' Story wording/digests and default Assistant routing).
+Because `trendradar-worker.service` loads `worker.env` after `common.env` (and before
+`release.env`), setting `GEMINI_MODELS` in `/etc/trendradar/worker.env` overrides Lark
+Assistant conversations exclusively without affecting collectors or `load_environment.py`
+(which validates only `common.env`); check the [current handoff](handoff/current.md)
+for the live host's effective `common.env` and `worker.env` overrides. Title
 translation uses a separate fixed route, `gemini-3.1-flash-lite` then one attempt on
 `gemini-3.5-flash-lite`, with the same key. It never inherits `GEMINI_MODELS`; when both
 fail the original is retained without switching to Gemma.
@@ -125,7 +136,35 @@ systemctl restart trendradar-worker
 `--check` is offline and does not create the database. Health is read-only and
 returns exit code 0 for healthy/disabled, 1 for degraded, and 2 for unhealthy.
 It must report a missing or incompatible database; it must not silently create
-an empty one. The `collector` lock serializes main collection and AI Frontier.
+an empty one.
+
+### Scoped collectors, lock wait, and cadence health
+
+`python -m trendradar` supports `--scope {all,general,hotboard,rss,security}` (defaulting
+to `TRENDRADAR_MAIN_SCOPE` or `all`). In the reference systemd topology deployed with
+`p7-20261126-6c84d83`:
+
+- `trendradar-collect-main.service` (`*:30:00`) sets `Environment=TRENDRADAR_MAIN_SCOPE=general`
+  (mirrored in `deploy/config/collector.env.example`), running Hotboard and RSS ingestion
+  followed by a single combined `general` Story clustering and report pass.
+- `trendradar-collect-security.{service,timer}` (`OnCalendar=*-*-* 01/4:45:00`,
+  `Persistent=false`) runs `--scope security` every four hours outside the hourly hot path.
+- `trendradar-collect-ai.service` (`00/2:00:00`) runs `python -m trendradar.ai_frontier`
+  with `story_domain="ai"` isolation.
+- `INTELLIGENCE_HEALTH_SECURITY_SOURCE_MAX_AGE_HOURS` (`1..168`, set to `8` in
+  `deploy/config/common.env.example` and production `/etc/trendradar/common.env`) aligns
+  `security:*` readiness freshness with the four-hour timer while keeping
+  `INTELLIGENCE_HEALTH_SOURCE_MAX_AGE_HOURS=4` for `newsnow:*`, `rss:*`, and `ai_frontier:*`.
+
+All three collectors serialize through the shared OS `collector.lock`.
+`TRENDRADAR_COLLECTOR_WAIT_SECONDS` defaults to `0` and accepts only finite values in
+`0..1800`: `0` preserves immediate busy skip (`ai_frontier` busy exit `0` is a skip,
+not a completed run), whereas a positive value polls up to the deadline on confirmed OS
+lock contention, checks maintenance guards before and after acquisition, never replays a
+failed collection body, and exits non-zero on timeout. This helper is neither a FIFO nor a
+durable pending queue; `D5` remains `BLOCKED` (`collector-pending-plan.md` in `origin/master`
+`docs/evidence/resource-remediation-20261111/` is unimplemented), so keep
+`TRENDRADAR_COLLECTOR_WAIT_SECONDS=0` in production unless separately reviewed.
 
 ## Release and rollback
 
@@ -235,26 +274,60 @@ authorization, target and uncertain-delivery window have been reviewed.
 `phase7-release.yml` builds the artifact and manifest; tag runs also publish a
 GitHub Release. `phase7-deploy.yml` is a separate manual workflow with a
 GitHub Environment approval gate. It packages the selected ref, verifies the
-artifact SHA on the host, runs the explicit migration, keeps the old release,
-and rolls the symlink back if service restart fails. Configure
+artifact SHA on the host, runs the explicit migration and keeps the old release.
+Before the business boundary, failure may restore the complete pre-release snapshot;
+after resume, failed readiness retains protection for controlled recovery. A
+symlink-only rollback is not recovery. Configure
 `TRENDRADAR_DEPLOY_HOST`, `TRENDRADAR_DEPLOY_USER`,
 `TRENDRADAR_DEPLOY_PATH`, and `TRENDRADAR_DEPLOY_SSH_KEY` as Environment
 secrets. No deploy is implicit on push.
 
-The target must pre-install the root-owned controlled entry
-`/usr/local/sbin/trendradar-install-release`, backed by the reviewed
-`/usr/local/libexec/trendradar/install_release.sh` and
-`/usr/local/libexec/trendradar/load_environment.py`, before the workflow is
-enabled. The workflow transfers only the release archive and manifest and
-invokes that fixed entry through `sudo`; a release archive cannot replace the
-installer used to change the host.
+### Workflow control ref and immutable content
 
-Provision all three reviewed files as root:
+The branch selected by `gh workflow run --ref` controls the workflow definition
+and must satisfy the production Environment branch policy. The separate `-f ref=`
+input selects the application content to validate and package. Verify both; the
+run's control-branch SHA alone does not identify the deployed artifact.
+
+The successful 2026-11-10 (`a13c84e7342c4953b4a65d997d1cd3bbf4a54174`) and
+2026-11-26 (`6c84d839b8e43fe48d40b65c78a93716d39fb151`, `p7-20261126-6c84d83`)
+deployments both used the allowed control branch `fix/phase7-lark-routing-20261023`
+with `-f ref=<full-commit-sha>`. A preceding run from `master` passed
+artifact validation but was rejected by branch policy before SSH. Do not change
+protection rules to get past that rejection. Recheck actual policy and compare
+workflow definitions before a future release; this dated branch is not a permanent default.
+
+After scoped owner authorization, complete the normal required-reviewer gate only
+after strict source/queue/backup readiness passes. The fixed trusted entry still
+owns quiesce, snapshots, migrations, resume and finalize. Keep failed attempts and
+transaction records. Deployment, service acceptance and recipient confirmation
+are separate results; none permits replaying historical completed batches.
+
+The target must pre-install the root-owned controlled entries
+`/usr/local/sbin/trendradar-install-release` and
+`/usr/local/sbin/trendradar-recover-release`, backed by the reviewed
+`/usr/local/libexec/trendradar/install_release.sh`,
+`/usr/local/libexec/trendradar/recover_release.py`, and
+`/usr/local/libexec/trendradar/load_environment.py`, before the workflow is
+enabled (and before introducing new managed units such as
+`trendradar-collect-security.{service,timer}`). Both `install_release.sh` and
+`recover_release.py` include `trendradar-collect-security.{service,timer}` in
+managed quiesce/resume sets, and `recover_release.py --refresh-sources` dispatches
+`--scope security`, `ai_frontier`, and `--scope general` separately. Staging inputs
+passed to `trendradar-recover-release` must be root-owned (`0:0`, non-group/world-writable);
+files uploaded by `DEPLOY_USER` under `/srv/trendradar/incoming/` are rejected by
+`load_environment.trusted_file` until staged into a root-owned directory.
+The workflow transfers only the release archive and manifest and
+invokes the fixed installer through `sudo`; a release archive cannot replace the
+installer or recovery controller used to change the host.
+
+Provision the reviewed host helpers as root:
 
 ```bash
 install -d -o root -g root -m 0755 /usr/local/libexec/trendradar
 install -o root -g root -m 0750 deploy/bin/trendradar-install-release /usr/local/sbin/trendradar-install-release
 install -o root -g root -m 0750 scripts/deploy/install_release.sh /usr/local/libexec/trendradar/install_release.sh
+install -o root -g root -m 0750 scripts/deploy/recover_release.py /usr/local/libexec/trendradar/recover_release.py
 install -o root -g root -m 0644 scripts/deploy/load_environment.py /usr/local/libexec/trendradar/load_environment.py
 ```
 
@@ -275,7 +348,9 @@ the application with `pip install --no-build-isolation --no-deps .`.
 The build lock pins pip, Hatchling and its resolved build dependencies; the
 backend is also pinned in `pyproject.toml`. The opt-in Linux empty-venv artifact
 installation passed, including `pip check` and outside-checkout smoke, using a
-dirty fixture. A clean candidate and privileged GitHub CI execution remain open.
+dirty fixture at that checkpoint. Clean CI, archive installation and controlled
+deployment subsequently passed for `a13c84e`; see the current handoff. New revisions
+still require their own exact-content evidence.
 Installation must not depend on the checkout remaining on
 `PYTHONPATH`. Run
 scripts/deploy/release_smoke.sh <release-venv-python> <release-root> from a
@@ -393,27 +468,37 @@ limits. Keep release interpreters outside `/tmp` and `/var/tmp`: `PrivateTmp=yes
 can hide them from service execution. Research and Lark are disabled in the
 example configuration. Isolated systemd backup-unit defaults/overrides and
 service-UID checks pass. Isolated role/timer lifecycle also passes final v6
-regression; target resource limits remain unmeasured. Phase 5 live gaps,
-RG-04 clean candidate and
-VPS/provider acceptance remain recorded in
-`docs/phase7-acceptance.md`.
+regression. On the accepted VPS, inspect effective `/etc/systemd/system/trendradar.slice.d/`
+drop-ins (`50-yield-to-proxies.conf` with `CPUWeight=20` and `60-memory-headroom.conf`
+with `MemoryHigh=736M`, `MemoryMax=896M`) separately from the tracked `512M/768M`
+template: over the first 17.32 hours on `p7-20261126-6c84d83` (through 2026-11-27T07:41Z,
+18 `collect-main` runs at `p50=166.46s`, 9 `collect-ai` at `p50=54.54s`, 5 `collect-security`
+at `p50=40.38s`), `collect-main` peak `RssAnon` dropped to 150.5 MiB (`0` collector swap),
+slice single-core CPU duty dropped from 28.95% to 5.49%, and `PSI>=10%` dropped to 0.10%
+while caching ~222 MiB of SQLite file pages (`94.33%` of samples `> 512 MiB`). Do not
+attribute `736M` results to the `512M` template or close DEPL-05 before the full 48-hour
+window completes. Current open gates are in the [handoff](handoff/current.md); the
+[older matrix](phase7-acceptance.md) retains its historical scope.
 
-## 本地候选：采集锁等待与资源门槛
+### CPU and memory pressure diagnosis
 
-`TRENDRADAR_COLLECTOR_WAIT_SECONDS` 默认 `0`（关闭等待），仅接受有限数值 `0..1800`。
-主采集与 AI Frontier 仍共享 `collector.lock`；只对已确认的操作系统锁竞争等待，获取锁后不重放采集体。
-正值等待耗尽以非零退出；默认 AI 遇忙仍可退出 0，这表示跳过，不能计为采集完成。
-等待/获取/超时/维护等元数据使用单次调用 attempt ID，不是定时周期完成凭证。
+Read service accounting and cgroup counters (including slice drop-ins) before changing limits:
 
-此有界 helper 不是 FIFO、持久队列或容量修复。D5 仍为 BLOCKED，默认保持关闭；
-[持久待办补充方案](evidence/resource-remediation-20261111/collector-pending-plan.md) 尚未实现，
-不得据此激活正值生产等待或宣布采集公平性/新鲜度达标。停止、维护与失败不得记作完成。
+```bash
+systemctl show trendradar.slice -p CPUQuotaPerSecUSec -p CPUWeight -p MemoryHigh -p MemoryMax -p DropInPaths
+systemctl show trendradar-bot.service trendradar-worker.service trendradar-collect-main.service \
+  -p Id -p MainPID -p MemoryLow -p MemoryCurrent -p MemorySwapCurrent -p CPUUsageNSec
+journalctl -u trendradar-collect-main.service -g 'Story clustering candidates|Consumed' --no-pager
+```
 
-内存策略评估仍为 `may_trial=false`：真实 AI 并发负载、历史 Worker 原因与其他 SLI 未闭环；
-共享 `MemoryHigh=512M`、`MemoryMax=768M`、`CPUQuota=50%` 均未调整。
-[本地验证](evidence/resource-remediation-20261111/verification.md) 只绑定当前未提交候选；
-不代表新 CI、VPS 部署、真实投递或 48 小时验收。
+Compare completed rounds separately from interrupted work. `comparison_cpu_seconds`
+is process CPU, including kernel work; it is not elapsed time or total collection
+CPU. Correlate `memory.events`, `memory.pressure`, major faults and swap with role
+overlap. MemoryLow on two SDK-heavy roles does not prove enough collector or sender
+working memory remains under the slice limit. Use the [measured report](cpu-performance-fix-20261110.md)
+before proposing a budget change; do not silently alter quotas during acceptance.
 
-## 独立安全采集定时器与分域受管拓扑
-
-`python -m trendradar` 支持 `--scope {all,general,hotboard,rss,security}`（或环境变量 `TRENDRADAR_MAIN_SCOPE`）。`deploy/systemd/trendradar-collect-main.service` 默认以 `TRENDRADAR_MAIN_SCOPE=general` 运行高频热榜+RSS 单次合流聚类，而 `deploy/systemd/trendradar-collect-security.{service,timer}`（每 4 小时 `01/4:45:00`）作为受管单元独立运行 `--scope security`，并由 `install_release.sh` 与 `recover_release.py` 统一执行静默停机（quiesce）、快照与源刷新校验。从旧版首次升级前，须先将新增单元文件与更新后的受控安装器同步至宿主机 `/etc/systemd/system/` 与 `/usr/local/libexec/trendradar/`。
+Read production SQLite as its service UID with `mode=ro` and the effective trusted
+environment. A root read can create root-owned WAL/SHM and break writers; read-only
+SQL is not a guarantee of zero filesystem side effects. Never open the live database
+with a constructor that migrates schemas for a diagnostic query.
